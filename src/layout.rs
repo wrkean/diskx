@@ -19,10 +19,6 @@ impl CellRect {
             self.y as f64 + self.h as f64 / 2.0,
         )
     }
-
-    pub fn area(&self) -> u64 {
-        self.w as u64 * self.h as u64
-    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -329,7 +325,7 @@ mod tests {
                 rect.x + rect.w <= width && rect.y + rect.h <= height,
                 "block out of bounds: {rect:?} in {width}x{height}"
             );
-            total_area += rect.area();
+            total_area += rect.w as u64 * rect.h as u64;
             for y in rect.y..rect.y + rect.h {
                 for x in rect.x..rect.x + rect.w {
                     cells[y as usize * width as usize + x as usize] += 1;
@@ -372,7 +368,15 @@ mod tests {
         let placed = layout(&[item(1, 100)], 40, 20);
 
         assert_eq!(placed.len(), 1);
-        assert_eq!(placed[0].rect, CellRect { x: 0, y: 0, w: 40, h: 20 });
+        assert_eq!(
+            placed[0].rect,
+            CellRect {
+                x: 0,
+                y: 0,
+                w: 40,
+                h: 20
+            }
+        );
         assert!(placed[0].rect.w > placed[0].rect.h);
     }
 
@@ -390,7 +394,10 @@ mod tests {
             .iter()
             .find(|block| block.key == LayoutKey::Node(1))
             .unwrap();
-        let group = placed.iter().find(|block| matches!(block.key, LayoutKey::SmallGroup(_))).unwrap();
+        let group = placed
+            .iter()
+            .find(|block| matches!(block.key, LayoutKey::SmallGroup(_)))
+            .unwrap();
         assert_eq!(big.size, 1000);
         assert_eq!(group.size, 10);
         assert_eq!(group.key, LayoutKey::SmallGroup((2..=11).collect()));
@@ -401,7 +408,11 @@ mod tests {
     fn lone_small_item_stays_a_normal_block() {
         let placed = layout(&[item(1, 1000), item(2, 1)], 80, 24);
 
-        assert!(placed.iter().all(|block| matches!(block.key, LayoutKey::Node(_))));
+        assert!(
+            placed
+                .iter()
+                .all(|block| matches!(block.key, LayoutKey::Node(_)))
+        );
         assert_tiles(&placed, 80, 24);
     }
 
@@ -453,7 +464,11 @@ mod tests {
         let placed = layout(&items, 20, 10);
 
         assert_eq!(placed.len(), 30);
-        assert!(placed.iter().all(|block| matches!(block.key, LayoutKey::Node(_))));
+        assert!(
+            placed
+                .iter()
+                .all(|block| matches!(block.key, LayoutKey::Node(_)))
+        );
         assert_tiles(&placed, 20, 10);
     }
 

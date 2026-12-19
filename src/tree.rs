@@ -43,13 +43,7 @@ impl Tree {
         ROOT_INDEX
     }
 
-    pub fn add_child(
-        &mut self,
-        parent: usize,
-        name: OsString,
-        size: u64,
-        is_dir: bool,
-    ) -> usize {
+    pub fn add_child(&mut self, parent: usize, name: OsString, size: u64, is_dir: bool) -> usize {
         let id = self.nodes.len();
         self.nodes.push(Node {
             name,
@@ -238,8 +232,7 @@ mod tests {
         std::os::unix::fs::symlink(&target, &link).unwrap();
 
         let mut tree = crate::scan::scan(temp.path()).unwrap();
-        let link_id = tree
-            .nodes[0]
+        let link_id = tree.nodes[0]
             .children
             .iter()
             .copied()

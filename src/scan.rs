@@ -16,6 +16,7 @@ pub struct ScanProgress {
     pub unreadable: u64,
 }
 
+#[cfg(test)]
 pub fn scan(root_path: &Path) -> Result<Tree> {
     scan_with_progress(root_path, |_| {})
 }
@@ -212,8 +213,13 @@ mod tests {
         let link_id = find("symlink");
         let nested_id = find("nested");
 
-        assert_eq!(tree.nodes[first_id].size + tree.nodes[hardlink_id].size, first_size);
-        assert!(tree.nodes[first_id].size == first_size || tree.nodes[hardlink_id].size == first_size);
+        assert_eq!(
+            tree.nodes[first_id].size + tree.nodes[hardlink_id].size,
+            first_size
+        );
+        assert!(
+            tree.nodes[first_id].size == first_size || tree.nodes[hardlink_id].size == first_size
+        );
         assert_eq!(tree.nodes[link_id].size, link_size);
         assert!(!tree.nodes[link_id].is_dir);
         assert_eq!(tree.nodes[nested_id].size, nested_size);
@@ -267,11 +273,7 @@ mod tests {
     fn scan_reports_progress_items() {
         let temp = tempdir().unwrap();
         for index in 0..3 {
-            fs::write(
-                temp.path().join(format!("file-{index}")),
-                vec![b'x'; 1_000],
-            )
-            .unwrap();
+            fs::write(temp.path().join(format!("file-{index}")), vec![b'x'; 1_000]).unwrap();
         }
         let mut reports = Vec::new();
 
