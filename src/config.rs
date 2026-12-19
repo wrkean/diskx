@@ -17,7 +17,7 @@ pub const DEFAULT_CONFIG: &str = r#"# diskx configuration
 # Backspace, Tab, Space, Up, Down, Left, Right, Home, End, PageUp, PageDown,
 # Delete, Insert, F1..F12.
 #
-# q, Esc, Q (quit / quit-and-cd) and y (delete confirmation) are fixed.
+# q, Esc, Q (quit / quit-and-cd), ? (help) and y (delete confirmation) are fixed.
 
 [keymap]
 next = ["j", "Down"]
@@ -118,7 +118,7 @@ pub fn parse_keymap(text: &str) -> Result<Keymap> {
             for code in keys {
                 if is_reserved(code) {
                     bail!(
-                        "key `{}` is reserved (q, Q and Esc are fixed)",
+                        "key `{}` is reserved (q, Q, ? and Esc are fixed)",
                         key_label(code)
                     );
                 }
@@ -147,7 +147,10 @@ pub fn parse_keymap(text: &str) -> Result<Keymap> {
 }
 
 fn is_reserved(code: KeyCode) -> bool {
-    matches!(code, KeyCode::Char('q') | KeyCode::Char('Q') | KeyCode::Esc)
+    matches!(
+        code,
+        KeyCode::Char('q') | KeyCode::Char('Q') | KeyCode::Char('?') | KeyCode::Esc
+    )
 }
 
 fn parse_keys(value: &toml::Value) -> Result<Vec<KeyCode>> {
@@ -241,6 +244,7 @@ mod tests {
             ("[keymap]\nnext = 5\n", "invalid binding"),
             ("[keymap]\nnext = [\"j\", 5]\n", "invalid binding"),
             ("[keymap]\nnext = \"q\"\n", "reserved"),
+            ("[keymap]\nnext = \"?\"\n", "reserved"),
             ("[keymap]\nnext = \"j\"\ndelete = \"j\"\n", "bound to both"),
             ("other = 1\n", "unknown setting"),
             ("keymap = 1\n", "must be a table"),

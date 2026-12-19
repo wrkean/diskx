@@ -57,19 +57,22 @@ fn run(
     let config::ConfigLoad { keymap, notice } = loaded;
     let mut app = scan_app(terminal, root_path)?;
     app.notice = notice;
+    app.keymap = keymap;
 
     loop {
         terminal.draw(|frame| ui::draw(frame, &app))?;
 
         if let Event::Key(key) = event::read()? {
-            let mode = if app.zoxide.is_some() {
+            let mode = if app.help {
+                Mode::Help
+            } else if app.zoxide.is_some() {
                 Mode::ZoxideInput
             } else if app.prompt.is_some() {
                 Mode::DeleteConfirm
             } else {
                 Mode::Normal
             };
-            let Some(action) = input::map_key(key, mode, &keymap) else {
+            let Some(action) = input::map_key(key, mode, &app.keymap) else {
                 continue;
             };
             match app.handle_action(action) {
@@ -84,6 +87,7 @@ fn run(
                 }
                 Outcome::Rescan { path, select } => match scan_app(terminal, path.clone()) {
                     Ok(mut next) => {
+                        next.keymap = app.keymap.clone();
                         if let Some(select) = select {
                             next.select_path(&select);
                         }

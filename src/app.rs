@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
-use crate::input::Action;
+use crate::input::{Action, Keymap};
 use crate::tree::{ROOT_INDEX, Tree};
 use crate::zoxide;
 
@@ -124,6 +124,8 @@ pub struct App {
     pub selected: Option<usize>,
     pub prompt: Option<DeletePrompt>,
     pub zoxide: Option<ZoxidePicker>,
+    pub help: bool,
+    pub keymap: Keymap,
     pub notice: Option<String>,
 }
 
@@ -137,6 +139,8 @@ impl App {
             selected: None,
             prompt: None,
             zoxide: None,
+            help: false,
+            keymap: Keymap::default(),
             notice: None,
         };
         app.normalize_selection();
@@ -347,6 +351,11 @@ impl App {
     }
 
     pub fn handle_action(&mut self, action: Action) -> Outcome {
+        if self.help {
+            self.help = false;
+            return Outcome::Continue;
+        }
+
         if self.prompt.is_some() {
             return match action {
                 Action::ConfirmDelete => {
@@ -380,6 +389,7 @@ impl App {
             Action::SelectLast => self.select_last(),
             Action::Delete => self.open_delete_prompt(),
             Action::ZoxideOpen => self.open_zoxide_picker(),
+            Action::ToggleHelp => self.help = true,
             Action::ConfirmDelete | Action::CancelDelete => {}
             Action::ZoxideChar(_)
             | Action::ZoxideBackspace
@@ -935,6 +945,23 @@ mod tests {
                 .unwrap_or("")
                 .contains("No zoxide directories")
         );
+    }
+
+    #[test]
+    fn help_toggles_and_any_action_closes_it() {
+        let mut tree = synthetic_tree();
+        tree.add_child(0, OsString::from("a"), 100, false);
+        tree.nodes[0].size = 100;
+        let mut app = App::new(tree, PathBuf::from("/tmp/diskx-test"));
+        let selected = app.selected;
+
+        assert!(!app.help);
+        assert_eq!(app.handle_action(Action::ToggleHelp), Outcome::Continue);
+        assert!(app.help);
+
+        assert_eq!(app.handle_action(Action::SelectNext), Outcome::Continue);
+        assert!(!app.help);
+        assert_eq!(app.selected, selected, "closing help swallows the key");
     }
 
     #[test]

@@ -6,15 +6,27 @@ use ratatui::style::{Color, Modifier, Style};
 use ratatui::widgets::{Block, Borders, Clear, Paragraph, Wrap};
 
 use crate::app::{App, DeleteDetails, Row};
+use crate::input::{Action, Keymap, key_label};
 use crate::scan::ScanProgress;
 
 pub const HEADER_HEIGHT: u16 = 1;
-pub const FOOTER_HEIGHT: u16 = 2;
+pub const FOOTER_HEIGHT: u16 = 1;
 const SIZE_COLUMN_WIDTH: usize = 10;
 const PERCENT_COLUMN_WIDTH: usize = 6;
 const MIN_BAR_WIDTH: usize = 8;
 const MAX_BAR_WIDTH: usize = 20;
 const MAX_ZOXIDE_ROWS: usize = 10;
+const HELP_ACTIONS: [(Action, &str); 9] = [
+    (Action::SelectNext, "next row"),
+    (Action::SelectPrevious, "previous row"),
+    (Action::Expand, "expand / collapse"),
+    (Action::Enter, "enter directory"),
+    (Action::Up, "go up"),
+    (Action::SelectFirst, "first row"),
+    (Action::SelectLast, "last row"),
+    (Action::Delete, "delete"),
+    (Action::ZoxideOpen, "zoxide jump"),
+];
 
 const ICON_FOLDER: &str = "\u{f07b}";
 const ICON_FOLDER_OPEN: &str = "\u{f07c}";
@@ -62,6 +74,8 @@ fn split_areas(area: Rect) -> (Rect, Rect, Rect) {
 
 pub fn draw(frame: &mut Frame, app: &App) {
     let area = frame.area();
+    // Modals overlap the list; clear first so closing them leaves no artifacts.
+    frame.render_widget(Clear, area);
     let (header_area, body_area, footer_area) = split_areas(area);
 
     draw_header(frame, header_area, app);
@@ -72,6 +86,7 @@ pub fn draw(frame: &mut Frame, app: &App) {
         draw_delete_modal(frame, area, &details);
     }
     draw_zoxide_picker(frame, area, app);
+    draw_help(frame, area, app);
 }
 
 fn draw_header(frame: &mut Frame, area: Rect, app: &App) {
@@ -122,16 +137,6 @@ fn draw_footer(frame: &mut Frame, area: Rect, app: &App) {
         status_text.push_str(&format!("  |  {} entries unreadable", app.tree.unreadable));
     }
     frame.render_widget(Paragraph::new(status_text).style(status_style), status_area);
-
-    if area.height >= 2 {
-        let hint_area = Rect::new(area.x, area.y + 1, area.width, 1);
-        let hint =
-            " j/k move  l expand  Enter enter  h up  g/G  z zoxide  d delete  Q quit+cd  q quit";
-        frame.render_widget(
-            Paragraph::new(hint).style(Style::new().fg(Color::Gray)),
-            hint_area,
-        );
-    }
 }
 
 fn draw_rows(frame: &mut Frame, body: Rect, app: &App) {
@@ -376,6 +381,68 @@ fn draw_zoxide_picker(frame: &mut Frame, area: Rect, app: &App) {
     );
 }
 
+fn draw_help(frame: &mut Frame, area: Rect, app: &App) {
+    if !app.help || area.width == 0 || area.height == 0 {
+        return;
+    }
+
+    let lines = help_lines(&app.keymap);
+    let modal_width = area.width.saturating_sub(4).clamp(1, 72);
+    let modal_height = ((lines.len() + 2).min(area.height as usize)).max(1) as u16;
+    if modal_height < 3 || modal_width < 4 {
+        return;
+    }
+    let x = area.x + (area.width - modal_width) / 2;
+    let y = area.y + (area.height - modal_height) / 2;
+    let modal = Rect::new(x, y, modal_width, modal_height);
+
+    frame.render_widget(Clear, modal);
+    let block = Block::new()
+        .borders(Borders::ALL)
+        .title(" help ")
+        .border_style(Style::new().fg(Color::Cyan).add_modifier(Modifier::BOLD))
+        .style(Style::new().bg(Color::Black));
+    let inner = block.inner(modal);
+    frame.render_widget(block, modal);
+
+    let text = lines
+        .iter()
+        .map(|line| truncate_label(line, inner.width as usize))
+        .collect::<Vec<_>>()
+        .join("\n");
+    frame.render_widget(
+        Paragraph::new(text).style(Style::new().fg(Color::White)),
+        inner,
+    );
+}
+
+/// Help text derived from the active keymap, so rebinding is always reflected.
+pub fn help_lines(keymap: &Keymap) -> Vec<String> {
+    let mut lines = vec![" Navigation and actions".to_string(), String::new()];
+    for (action, label) in HELP_ACTIONS {
+        let keys: Vec<String> = keymap
+            .keys_for(action)
+            .iter()
+            .map(|code| key_label(*code))
+            .collect();
+        let keys = if keys.is_empty() {
+            "(unbound)".to_string()
+        } else {
+            keys.join(", ")
+        };
+        lines.push(format!("  {label:<20} {keys}"));
+    }
+    lines.push(String::new());
+    lines.push(" Fixed keys".to_string());
+    lines.push(format!("  {:<20} {}", "quit", "q, Esc"));
+    lines.push(format!("  {:<20} {}", "quit and cd", "Q"));
+    lines.push(format!("  {:<20} {}", "confirm delete", "y"));
+    lines.push(format!("  {:<20} {}", "toggle help", "?"));
+    lines.push(String::new());
+    lines.push(" zoxide picker: type to filter, ↑/↓ choose, Enter jump, Esc cancel".to_string());
+    lines
+}
+
 fn draw_delete_modal(frame: &mut Frame, area: Rect, details: &DeleteDetails) {
     if area.width == 0 || area.height == 0 {
         return;
@@ -532,8 +599,52 @@ mod tests {
         assert!(text.contains('█'));
         assert!(text.contains('░'));
         assert!(text.contains("66.7% of current"));
-        assert!(text.contains("j/k move"));
-        assert!(text.contains("z zoxide"));
+    }
+
+    #[test]
+    fn help_pane_lists_configured_keys() {
+        let mut tree = Tree::new();
+        tree.add_root(OsString::from("root"));
+        tree.add_child(0, OsString::from("file.bin"), 1024, false);
+        tree.nodes[0].size = 1024;
+        let mut app = App::new(tree, PathBuf::from("/tmp/diskx-ui-test"));
+        let mut bindings = crate::input::default_bindings();
+        bindings.retain(|(_, action)| *action != Action::Enter);
+        bindings.push((crossterm::event::KeyCode::Enter, Action::Enter));
+        bindings.push((crossterm::event::KeyCode::Char('e'), Action::Enter));
+        app.keymap = Keymap::new(bindings);
+        app.help = true;
+
+        let backend = TestBackend::new(80, 24);
+        let mut terminal = Terminal::new(backend).unwrap();
+        terminal.draw(|frame| draw(frame, &app)).unwrap();
+
+        let text = buffer_text(&terminal);
+        assert!(text.contains("help"));
+        assert!(text.contains("enter directory"));
+        assert!(text.contains("Enter, e"), "{text}");
+        assert!(text.contains("toggle help"));
+    }
+
+    #[test]
+    fn closing_help_leaves_no_artifacts() {
+        let mut tree = Tree::new();
+        tree.add_root(OsString::from("root"));
+        tree.add_child(0, OsString::from("file.bin"), 1024, false);
+        tree.nodes[0].size = 1024;
+        let mut app = App::new(tree, PathBuf::from("/tmp/diskx-ui-test"));
+        let backend = TestBackend::new(80, 24);
+        let mut terminal = Terminal::new(backend).unwrap();
+
+        app.help = true;
+        terminal.draw(|frame| draw(frame, &app)).unwrap();
+        assert!(buffer_text(&terminal).contains("toggle help"));
+
+        app.help = false;
+        terminal.draw(|frame| draw(frame, &app)).unwrap();
+        let text = buffer_text(&terminal);
+        assert!(!text.contains("toggle help"), "{text}");
+        assert!(!text.contains("Navigation and actions"), "{text}");
     }
 
     #[test]

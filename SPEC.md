@@ -125,7 +125,8 @@ ancestor. Deleted nodes are filtered from the visible list.
 - Footer:
   - Status line: selected item's full path, size, and percentage of current
     directory; delete errors/notices; unreadable count when nonzero.
-  - Short key hint line.
+- Help pane toggled with `?`: lists the active keymap (so it follows
+  `config.toml`) plus fixed keys; any key closes it.
 - During scan: progress indicator with item count and unreadable count.
 - Delete prompt: modal showing full path, file/directory type, and size.
 
@@ -145,6 +146,7 @@ Default keymap:
 | `Enter` | Enter selected directory (files do nothing) |
 | `h` / `Left` / `Backspace` / `u` | Go up to parent directory (rescan parent at the scan root) |
 | `g` / `G` | Select first / last visible row |
+| `?` | Toggle the help pane (lists the active keymap and fixed keys) |
 | `z` | Open optional zoxide jump picker (requires the `zoxide` binary) |
 | `d` | Delete selected item (opens confirmation) |
 | `y` / any other key in modal | Confirm / cancel delete prompt |
@@ -196,7 +198,7 @@ Details:
   case-insensitive named key: `Enter`, `Esc`, `Backspace`, `Tab`, `Space`, `Up`,
   `Down`, `Left`, `Right`, `Home`, `End`, `PageUp`, `PageDown`, `Delete`,
   `Insert`, `F1`–`F12`.
-- `q`, `Esc`, `Q`, and the delete-confirmation `y` are fixed and cannot be
+- `q`, `Esc`, `Q`, `?`, and the delete-confirmation `y` are fixed and cannot be
   rebound; the zoxide picker's editing keys are also fixed.
 - Invalid TOML, unknown settings/actions, unknown key names, reserved keys, and
   duplicate keys across actions must not abort the app: use the default keymap

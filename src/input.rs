@@ -5,6 +5,7 @@ pub enum Mode {
     Normal,
     DeleteConfirm,
     ZoxideInput,
+    Help,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -26,6 +27,7 @@ pub enum Action {
     ZoxidePrevious,
     ZoxideAccept,
     ZoxideCancel,
+    ToggleHelp,
     QuitCd,
     Quit,
 }
@@ -52,6 +54,14 @@ impl Keymap {
             .iter()
             .find(|(bound, _)| *bound == code)
             .map(|(_, action)| *action)
+    }
+
+    pub fn keys_for(&self, action: Action) -> Vec<KeyCode> {
+        self.bindings
+            .iter()
+            .filter(|(_, bound)| *bound == action)
+            .map(|(code, _)| *code)
+            .collect()
     }
 }
 
@@ -147,6 +157,10 @@ pub fn map_key(key: KeyEvent, mode: Mode, keymap: &Keymap) -> Option<Action> {
         });
     }
 
+    if mode == Mode::Help {
+        return Some(Action::ToggleHelp);
+    }
+
     if mode == Mode::ZoxideInput {
         return match key.code {
             KeyCode::Enter => Some(Action::ZoxideAccept),
@@ -160,6 +174,7 @@ pub fn map_key(key: KeyEvent, mode: Mode, keymap: &Keymap) -> Option<Action> {
     }
 
     match key.code {
+        KeyCode::Char('?') => Some(Action::ToggleHelp),
         KeyCode::Char('Q') => Some(Action::QuitCd),
         KeyCode::Char('q') | KeyCode::Esc => Some(Action::Quit),
         code => keymap.action(code),
@@ -206,12 +221,20 @@ mod tests {
             (KeyCode::Char('G'), Action::SelectLast),
             (KeyCode::Char('d'), Action::Delete),
             (KeyCode::Char('z'), Action::ZoxideOpen),
+            (KeyCode::Char('?'), Action::ToggleHelp),
             (KeyCode::Char('Q'), Action::QuitCd),
             (KeyCode::Char('q'), Action::Quit),
             (KeyCode::Esc, Action::Quit),
         ];
         for (code, action) in cases {
             assert_eq!(map(code, Mode::Normal), Some(action));
+        }
+    }
+
+    #[test]
+    fn help_mode_closes_on_any_key() {
+        for code in [KeyCode::Char('?'), KeyCode::Esc, KeyCode::Char('j')] {
+            assert_eq!(map(code, Mode::Help), Some(Action::ToggleHelp));
         }
     }
 

@@ -80,6 +80,7 @@ cargo run -- [PATH] [--cwd-file FILE]
 | `Enter` | Enter the selected directory (files do nothing) |
 | `h` / `Left` / `Backspace` (also `u`) | Go up one level; at the scan root, rescan the parent directory |
 | `g` / `G` | Select first / last visible row |
+| `?` | Toggle the help pane (lists the active keymap) |
 | `z` | Optional zoxide jump: pick from your zoxide database (type to filter, `↑`/`↓` choose, `Enter` jump, `Esc` cancel) |
 | `d` | Delete selected item (opens confirmation modal) |
 | `y` / `n` (or `Esc`) | Confirm / cancel in the delete prompt; any non-`y` key cancels |
@@ -111,7 +112,9 @@ Each action replaces its whole default list; actions you do not mention keep
 their defaults. Key names are a single character (`j`, `G`, `" "`) or one of
 `Enter`, `Esc`, `Backspace`, `Tab`, `Space`, `Up`, `Down`, `Left`, `Right`,
 `Home`, `End`, `PageUp`, `PageDown`, `Delete`, `Insert`, `F1`–`F12`. Invalid
-entries fall back to the default keymap with a notice in the status line.
+entries fall back to the default keymap with a notice in the status line. The
+help pane (`?`) is generated from the active keymap, so rebinding is reflected
+there.
 
 ## Quit and cd
 
