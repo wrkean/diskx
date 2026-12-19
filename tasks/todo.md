@@ -2,8 +2,9 @@
 
 - [x] Task 1: Sorted list rows and inline expansion state (`src/app.rs`)
   - Acceptance: rows sorted by size descending; `Enter` enters a directory;
-    `l` toggles one-level child rows; `h`/`Backspace` goes to real parent and
-    restores selection; deleted rows disappear and totals update.
+    `l` recursively toggles child rows at any depth; `h`/`Backspace` goes to
+    real parent and restores selection; deleted rows disappear and totals
+    update.
   - Verify: `cargo test app`
   - Files: `src/app.rs`, `src/tree.rs`
 

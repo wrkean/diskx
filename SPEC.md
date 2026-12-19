@@ -109,8 +109,8 @@ ancestor. Deleted nodes are filtered from the visible list.
   - Optional marker/indent, name (directories suffixed with `/`), usage bar,
     percentage of the current directory total, and human-readable size.
   - Top-level directories show `▸` when collapsed and `▾` when expanded.
-  - Expanded directory children appear directly below with `├─` / `└─` tree
-    connectors and one indentation level, like `tree -L2`.
+  - Expanded directories recursively show their children directly below with
+    `├─` / `└─` tree connectors and indentation per depth, like `tree`.
   - Usage bars use `█` for filled and `░` for empty and are proportional to the
     current directory total. Bars are omitted on narrow terminals.
   - Selected row has a distinct highlighted style. Rows scroll to keep the
@@ -135,7 +135,7 @@ Default keymap:
 |---|---|
 | `j` / `Down` | Select next row |
 | `k` / `Up` | Select previous row |
-| `l` / `Right` | Expand or collapse selected top-level directory inline |
+| `l` / `Right` | Expand or collapse selected directory inline (recursively) |
 | `Enter` | Enter selected directory (files do nothing) |
 | `h` / `Left` / `Backspace` / `u` | Go up to parent directory |
 | `g` / `G` | Select first / last visible row |
@@ -148,9 +148,9 @@ Details:
 
 - `j`/`k` move linearly through visible rows and stop at the ends. `g`/`G` jump
   to the first/last visible row (largest/smallest visible item).
-- `l` toggles expansion only for top-level directories in the current view,
-  showing/hiding their immediate children once (one inline level). Expansion on
-  files or already-nested rows is a no-op. Collapsing keeps selection valid.
+- `l` toggles expansion for any selected directory row at any depth, showing or
+  hiding its subtree recursively. Expansion on files is a no-op. Collapsing a
+  nested directory hides its subtree; collapsing keeps selection valid.
 - `Enter` on a directory makes it the current view, clears inline expansion,
   and selects its first row. `Enter` on a file is a no-op.
 - Going up uses the directory's real parent, clears inline expansion, and
@@ -263,8 +263,8 @@ Confirmed by user:
 1. Revamp to a size-sorted usage list with percentage bars instead of a
    treemap.
 2. Navigation: `Enter` enters a directory (its contents become the first-level
-   rows); `l` expands a directory inline like `tree -L2`; `j`/`k` move linearly;
-   `h`/`Backspace` go up.
+   rows); `l` expands directories inline recursively like `tree`; `j`/`k` move
+   linearly; `h`/`Backspace` go up.
 3. `Q` is quit-and-cd.
 4. Hardlink-once / no-follow-symlink / no-cross-mount size semantics are
    approved defaults.

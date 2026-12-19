@@ -9,4 +9,3 @@ Not implemented by design; candidates for later:
 - Configuration file for keymap/tunables.
 - File-type coloring.
 - Undo/trash for deletions.
-- Optional deeper inline expansion beyond one level.

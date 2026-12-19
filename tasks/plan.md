@@ -3,9 +3,9 @@
 ## Overview
 
 Replace the treemap with a simpler size-sorted usage list with percentage bars
-and tree-style navigation: `Enter` enters a directory, `l` expands a directory
-inline one level (like `tree -L2`), `j`/`k` move linearly, and `h`/`Backspace`
-go up. Keep scanning, safe delete, scan progress, and `--cwd-file` quit-and-cd.
+and tree-style navigation: `Enter` enters a directory, `l` expands directories
+inline recursively like `tree`, `j`/`k` move linearly, and `h`/`Backspace` go
+up. Keep scanning, safe delete, scan progress, and `--cwd-file` quit-and-cd.
 
 ## Architecture Decisions
 
@@ -14,9 +14,9 @@ go up. Keep scanning, safe delete, scan progress, and `--cwd-file` quit-and-cd.
 - **Disk usage semantics** (`src/scan.rs`): `metadata.blocks() * 512`, hardlink
   dedupe by `(dev, ino)`, no symlink following, skip other devices, count
   unreadable entries instead of failing.
-- **List app state** (`src/app.rs`): current directory, expanded top-level
-  directories, selected node id, delete prompt/notice; visible rows are built
-  sorted by size descending with one inline expansion level.
+- **List app state** (`src/app.rs`): current directory, expanded directories,
+  selected node id, delete prompt/notice; visible rows are built recursively
+  sorted by size descending at arbitrary expansion depth.
 - **Input boundary** (`src/input.rs`): raw key events map to `Action`.
 - **Rendering** (`src/ui.rs`): header, usage rows with bars/percent/size,
   tree connectors, scrolling, footer status/hint, delete modal, scan progress.

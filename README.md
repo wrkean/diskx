@@ -3,8 +3,9 @@
 A keyboard-driven TUI disk usage analyzer built with Rust and Ratatui.
 
 `diskx` scans a directory and shows its contents as a size-sorted usage list
-with percentage bars. Directories can be entered or expanded inline like
-`tree -L2`, and files/directories can be deleted without leaving the keyboard.
+with percentage bars. Directories can be entered or expanded inline
+recursively like `tree`, and files/directories can be deleted without leaving
+the keyboard.
 
 ## Requirements
 
@@ -28,7 +29,7 @@ cargo run -- [PATH] [--cwd-file FILE]
 | Key | Action |
 |---|---|
 | `j` / `Down`, `k` / `Up` | Select next / previous row |
-| `l` / `Right` | Expand or collapse the selected directory inline (one level) |
+| `l` / `Right` | Expand or collapse the selected directory inline (recursively) |
 | `Enter` | Enter the selected directory (files do nothing) |
 | `h` / `Left` / `Backspace` (also `u`) | Go up to the parent directory |
 | `g` / `G` | Select first / last visible row |
@@ -63,10 +64,11 @@ it only writes it to `--cwd-file`.
   tree marker/indent, name, usage bar, percentage of the current directory, and
   human-readable size. The selected row is highlighted and the list scrolls to
   keep it visible.
-- **Expand vs enter:** `l` toggles inline expansion for a directory, showing its
-  immediate children indented with `├─`/`└─` like `tree -L2`. `Enter` makes the
-  directory the current view so its children become the top-level rows.
-  `h`/`Backspace` goes back up and selects the directory you left.
+- **Expand vs enter:** `l` toggles inline expansion for any directory row,
+  recursively showing children indented with `├─`/`└─` tree connectors like
+  `tree`. `Enter` makes the directory the current view so its children become
+  the top-level rows. `h`/`Backspace` goes back up and selects the directory
+  you left.
 - **Disk usage:** sizes are `metadata.blocks() * 512`. Hardlinks are counted
   once per `(dev, ino)`, symlinks are not followed (only the link itself is
   counted), and directory trees do not cross filesystem/mount boundaries.
