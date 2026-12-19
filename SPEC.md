@@ -141,6 +141,7 @@ Default keymap:
 | `Enter` | Enter selected directory (files do nothing) |
 | `h` / `Left` / `Backspace` / `u` | Go up to parent directory |
 | `g` / `G` | Select first / last visible row |
+| `z` | Open optional zoxide jump picker (requires the `zoxide` binary) |
 | `d` | Delete selected item (opens confirmation) |
 | `y` / any other key in modal | Confirm / cancel delete prompt |
 | `Q` | Quit and cd to current directory (writes `--cwd-file` if given) |
@@ -150,6 +151,13 @@ Details:
 
 - `j`/`k` move linearly through visible rows and stop at the ends. `g`/`G` jump
   to the first/last visible row (largest/smallest visible item).
+- `z` opens an optional zoxide picker: `zoxide query -l` is filtered to
+  directories inside the scanned tree that still resolve to live nodes. Typing
+  filters by full path substring, `↑`/`↓`/`Tab` move the highlight, `Enter`
+  jumps the view to the highlighted directory, and `Esc` cancels. If zoxide is
+  missing or no directories match the tree, a notice is shown and nothing
+  changes. The picker is modal: printable keys edit the query instead of
+  triggering normal actions.
 - `l` toggles expansion for any selected directory row at any depth, showing or
   hiding its subtree recursively. Expansion on files is a no-op. Collapsing a
   nested directory hides its subtree; collapsing keeps selection valid.
@@ -272,3 +280,6 @@ Confirmed by user:
    approved defaults.
 5. Binary/package name is `diskx`.
 6. Rows show Nerd Font type icons (no file-type coloring).
+7. Optional zoxide integration: `z` opens an in-app jump picker over
+   zoxide-known directories inside the scanned tree; it is optional and
+   documented as such.

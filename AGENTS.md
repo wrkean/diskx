@@ -19,7 +19,9 @@ the active plan.
 - `src/scan.rs`: filesystem walk, disk-usage semantics, progress
 - `src/tree.rs`: arena tree, ancestor size updates, deletion
 - `src/input.rs`: key events to `Action`
-- `src/app.rs`: sorted list rows, inline expansion, selection, delete state
+- `src/app.rs`: sorted list rows, inline expansion, selection, delete state,
+  zoxide picker
+- `src/zoxide.rs`: optional zoxide directory list and path-to-node resolution
 - `src/ui.rs`: Ratatui rendering (list/bars, header, footer, modal, progress)
 - `SPEC.md`: living specification
 - `tasks/`: implementation plan and checklist

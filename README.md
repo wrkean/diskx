@@ -35,6 +35,7 @@ cargo run -- [PATH] [--cwd-file FILE]
 | `Enter` | Enter the selected directory (files do nothing) |
 | `h` / `Left` / `Backspace` (also `u`) | Go up to the parent directory |
 | `g` / `G` | Select first / last visible row |
+| `z` | Optional zoxide jump: filter zoxide directories inside the scan and jump (type to filter, `↑`/`↓` choose, `Enter` jump, `Esc` cancel) |
 | `d` | Delete selected item (opens confirmation modal) |
 | `y` / `n` (or `Esc`) | Confirm / cancel in the delete prompt; any non-`y` key cancels |
 | `Q` | Quit and `cd` to the currently viewed directory (writes `--cwd-file`) |
@@ -59,6 +60,17 @@ dx() {
 Press `Q` to leave `diskx` and change the parent shell to the directory being
 viewed. Plain `q`/`Esc` writes nothing. `diskx` never prints the path to stdout;
 it only writes it to `--cwd-file`.
+
+## Optional: zoxide integration
+
+If [`zoxide`](https://github.com/ajeetdsouza/zoxide) is installed (and on
+`PATH`), press `z` inside `diskx` to jump to a directory from your zoxide
+database. Only directories inside the scanned tree are listed; type to filter,
+use `↑`/`↓` (or `Tab`) to choose, `Enter` to jump, and `Esc` to cancel. `diskx`
+reads the list with `zoxide query -l` and needs no Rust dependency for this.
+
+This integration is **optional**: without zoxide, pressing `z` shows a notice
+and every other feature keeps working.
 
 ## Behavior notes
 
