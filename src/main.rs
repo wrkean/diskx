@@ -1,3 +1,4 @@
+mod input;
 mod layout;
 mod nav;
 mod scan;
