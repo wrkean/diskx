@@ -31,7 +31,7 @@ Each archive contains the `diskx` binary, `README.md`, and `LICENSE`. For
 example, on Linux x86_64:
 
 ```bash
-VERSION=0.1.0
+VERSION=0.2.0
 TARGET=x86_64-unknown-linux-gnu
 mkdir -p ~/.local/bin
 curl -L -o diskx.tar.gz \

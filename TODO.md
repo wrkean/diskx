@@ -8,3 +8,4 @@ Not implemented by design; candidates for later:
 - Scan history, caching, or diffs between scans.
 - File-type coloring.
 - Undo/trash for deletions.
+- Open the selected file in `$EDITOR`/`$PAGER` from the TUI.
