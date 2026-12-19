@@ -14,6 +14,50 @@ the keyboard.
 - A terminal font with Nerd Font glyphs for the file-type icons (plain ASCII
   still works, but icons may render as boxes without one)
 
+## Install
+
+### Prebuilt binaries
+
+Download the archive for your platform from
+[Releases](https://github.com/wrkean/diskx/releases):
+
+| Platform | Asset |
+|---|---|
+| Linux x86_64 | `diskx-<version>-x86_64-unknown-linux-gnu.tar.gz` |
+| Linux arm64 | `diskx-<version>-aarch64-unknown-linux-gnu.tar.gz` |
+| macOS Apple Silicon | `diskx-<version>-aarch64-apple-darwin.tar.gz` |
+| macOS Intel | `diskx-<version>-x86_64-apple-darwin.tar.gz` |
+
+Each archive contains the `diskx` binary, `README.md`, and `LICENSE`. For
+example, on Linux x86_64:
+
+```bash
+VERSION=0.1.0
+TARGET=x86_64-unknown-linux-gnu
+mkdir -p ~/.local/bin
+curl -L -o diskx.tar.gz \
+  "https://github.com/wrkean/diskx/releases/download/${VERSION}/diskx-${VERSION}-${TARGET}.tar.gz"
+tar -xzf diskx.tar.gz
+install -m755 diskx ~/.local/bin/diskx
+rm -f diskx diskx.tar.gz README.md LICENSE
+```
+
+Make sure `~/.local/bin` is on your `PATH`. On macOS, replace `TARGET` with
+`aarch64-apple-darwin` (Apple Silicon) or `x86_64-apple-darwin` (Intel), and
+remove the quarantine attribute if Gatekeeper complains:
+
+```bash
+xattr -d com.apple.quarantine ~/.local/bin/diskx 2>/dev/null || true
+```
+
+### From source
+
+```bash
+cargo install --path .
+# or
+cargo build --release
+```
+
 ## Build and run
 
 ```bash
