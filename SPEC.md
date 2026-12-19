@@ -151,14 +151,16 @@ Details:
 
 - `j`/`k` move linearly through visible rows and stop at the ends. `g`/`G` jump
   to the first/last visible row (largest/smallest visible item).
-- `z` opens an optional zoxide picker: `zoxide query -l` is filtered to
-  directories inside the scanned tree that still resolve to live nodes. Typing
-  filters by path substring, where space-separated keywords match in order
-  (`proj ap` matches `.../projects/alpha`); `↑`/`↓`/`Tab` move the highlight,
-  `Enter` jumps the view to the highlighted directory, and `Esc` cancels. If
-  zoxide is missing or no directories match the tree, a notice is shown and
-  nothing changes. The picker is modal: printable keys edit the query instead
-  of triggering normal actions.
+- `z` opens an optional zoxide picker over the user's existing database
+  (`zoxide query -l`) in zoxide's frecency order. Typing filters with fuzzy,
+  component-aware keywords: each token must match as a subsequence inside one
+  path component, and tokens match components in order (`proj ap` can match
+  `.../projects/alpha`). `↑`/`↓`/`Tab` move the highlight, `Enter` jumps, and
+  `Esc` cancels. Choosing a directory inside the scanned tree navigates to it;
+  choosing one outside requests a rescan of that directory as the new root.
+  If zoxide is missing or the list is empty, a notice is shown and nothing
+  changes. The picker is modal: printable keys edit the query instead of
+  triggering normal actions.
 - `l` toggles expansion for any selected directory row at any depth, showing or
   hiding its subtree recursively. Expansion on files is a no-op. Collapsing a
   nested directory hides its subtree; collapsing keeps selection valid.

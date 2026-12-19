@@ -10,7 +10,7 @@ use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result};
 use clap::Parser;
 use crossterm::event::{self, Event};
 use ratatui::DefaultTerminal;
@@ -36,14 +36,8 @@ struct Cli {
 
 fn main() -> Result<()> {
     let cli = Cli::parse();
-    let root_path = fs::canonicalize(&cli.path)
-        .with_context(|| format!("cannot open {}", cli.path.display()))?;
-    if !root_path.is_dir() {
-        bail!("{} is not a directory", cli.path.display());
-    }
-
     let mut terminal = ratatui::init();
-    let result = run(&mut terminal, root_path, cli.cwd_file);
+    let result = run(&mut terminal, cli.path, cli.cwd_file);
     ratatui::restore();
     result
 }
@@ -53,28 +47,7 @@ fn run(
     root_path: PathBuf,
     cwd_file: Option<PathBuf>,
 ) -> Result<()> {
-    let mut last_draw: Option<Instant> = None;
-    let mut draw_error: Option<anyhow::Error> = None;
-    let tree = scan::scan_with_progress(&root_path, |progress| {
-        if draw_error.is_some() {
-            return;
-        }
-        let should_draw = last_draw.is_none_or(|at| at.elapsed() >= Duration::from_millis(100));
-        if !should_draw {
-            return;
-        }
-        last_draw = Some(Instant::now());
-        if let Err(error) = terminal.draw(|frame| {
-            ui::draw_scan_progress(frame, &root_path, progress);
-        }) {
-            draw_error = Some(error.into());
-        }
-    })?;
-    if let Some(error) = draw_error {
-        return Err(error);
-    }
-
-    let mut app = App::new(tree, root_path);
+    let mut app = scan_app(terminal, root_path)?;
 
     loop {
         terminal.draw(|frame| ui::draw(frame, &app))?;
@@ -100,9 +73,41 @@ fn run(
                     }
                     return Ok(());
                 }
+                Outcome::Rescan(path) => match scan_app(terminal, path.clone()) {
+                    Ok(next) => app = next,
+                    Err(error) => {
+                        app.notice = Some(format!("Cannot open {}: {error:#}", path.display()));
+                    }
+                },
             }
         }
     }
+}
+
+fn scan_app(terminal: &mut DefaultTerminal, root_path: PathBuf) -> Result<App> {
+    let root_path = fs::canonicalize(&root_path)
+        .with_context(|| format!("cannot open {}", root_path.display()))?;
+    let mut last_draw: Option<Instant> = None;
+    let mut draw_error: Option<anyhow::Error> = None;
+    let tree = scan::scan_with_progress(&root_path, |progress| {
+        if draw_error.is_some() {
+            return;
+        }
+        let should_draw = last_draw.is_none_or(|at| at.elapsed() >= Duration::from_millis(100));
+        if !should_draw {
+            return;
+        }
+        last_draw = Some(Instant::now());
+        if let Err(error) = terminal.draw(|frame| {
+            ui::draw_scan_progress(frame, &root_path, progress);
+        }) {
+            draw_error = Some(error.into());
+        }
+    })?;
+    if let Some(error) = draw_error {
+        return Err(error);
+    }
+    Ok(App::new(tree, root_path))
 }
 
 fn write_cwd_file(file: &Path, directory: &Path) -> Result<()> {

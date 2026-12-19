@@ -64,11 +64,14 @@ it only writes it to `--cwd-file`.
 ## Optional: zoxide integration
 
 If [`zoxide`](https://github.com/ajeetdsouza/zoxide) is installed (and on
-`PATH`), press `z` inside `diskx` to jump to a directory from your zoxide
-database. Only directories inside the scanned tree are listed; type to filter (separate
-keywords with spaces to match path parts in order, e.g. `proj ap`), use `↑`/`↓`
-(or `Tab`) to choose, `Enter` to jump, and `Esc` to cancel. `diskx` reads the
-list with `zoxide query -l` and needs no Rust dependency for this.
+`PATH`), press `z` inside `diskx` to jump to a directory from your existing
+zoxide database. Entries come from `zoxide query -l` in zoxide's frecency order;
+type to filter (keywords are fuzzy-matched within path components, so `proj ap`
+can match `.../projects/alpha`), use `↑`/`↓` (or `Tab`) to choose, `Enter` to
+jump, and `Esc` to cancel. Selecting a directory inside the current scan simply
+navigates there; selecting one outside it rescans that directory and continues
+from there (with the usual scan progress). `diskx` needs no Rust dependency for
+this.
 
 This integration is **optional**: without zoxide, pressing `z` shows a notice
 and every other feature keeps working.

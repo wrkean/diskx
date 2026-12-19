@@ -5,11 +5,13 @@ use crate::input::Action;
 use crate::tree::{ROOT_INDEX, Tree};
 use crate::zoxide;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Outcome {
     Continue,
     Quit,
     QuitCd,
+    /// Zoxide target lies outside the scanned tree; scan it and replace the view.
+    Rescan(PathBuf),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -42,9 +44,9 @@ pub struct Row {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ZoxideEntry {
-    pub node_id: usize,
+    pub node_id: Option<usize>,
     pub path: PathBuf,
-    /// Path shown to the user, relative to the scan root.
+    /// Path shown to the user, relative to the scan root when inside it.
     pub label: String,
 }
 
@@ -78,16 +80,36 @@ impl ZoxidePicker {
 }
 
 fn path_matches(path: &str, query: &str) -> bool {
-    let path = path.to_lowercase();
-    let mut chars = path.chars();
+    let components: Vec<Vec<char>> = path
+        .to_lowercase()
+        .split('/')
+        .filter(|component| !component.is_empty())
+        .map(|component| component.chars().collect())
+        .collect();
+    let mut next_component = 0;
     for token in query.split_whitespace() {
-        for wanted in token.to_lowercase().chars() {
-            if !chars.any(|character| character == wanted) {
-                return false;
+        let token: Vec<char> = token.to_lowercase().chars().collect();
+        let mut matched = false;
+        while next_component < components.len() {
+            let component = &components[next_component];
+            next_component += 1;
+            if is_subsequence(&token, component) {
+                matched = true;
+                break;
             }
+        }
+        if !matched {
+            return false;
         }
     }
     true
+}
+
+fn is_subsequence(needle: &[char], haystack: &[char]) -> bool {
+    let mut haystack = haystack.iter();
+    needle
+        .iter()
+        .all(|wanted| haystack.any(|character| character == wanted))
 }
 
 pub struct App {
@@ -230,12 +252,10 @@ impl App {
         let mut seen = HashSet::new();
         let mut entries = Vec::new();
         for path in paths {
-            let Some(node_id) = zoxide::resolve(&self.tree, &self.root_path, &path) else {
-                continue;
-            };
-            if !seen.insert(node_id) {
+            if !seen.insert(path.clone()) {
                 continue;
             }
+            let node_id = zoxide::resolve(&self.tree, &self.root_path, &path);
             let label = path
                 .strip_prefix(&self.root_path)
                 .map(|relative| {
@@ -252,10 +272,9 @@ impl App {
                 label,
             });
         }
-        entries.sort_by(|a, b| a.label.cmp(&b.label));
 
         if entries.is_empty() {
-            self.notice = Some("No zoxide directories inside this tree".to_string());
+            self.notice = Some("No zoxide directories available".to_string());
             return;
         }
         self.zoxide = Some(ZoxidePicker {
@@ -265,7 +284,7 @@ impl App {
         });
     }
 
-    fn handle_zoxide_action(&mut self, action: Action) {
+    fn handle_zoxide_action(&mut self, action: Action) -> Outcome {
         match action {
             Action::ZoxideChar(character) => {
                 if let Some(picker) = self.zoxide.as_mut() {
@@ -294,17 +313,21 @@ impl App {
             }
             Action::ZoxideAccept => {
                 let Some(picker) = self.zoxide.take() else {
-                    return;
+                    return Outcome::Continue;
                 };
                 let Some(entry) = picker.selected_entry().cloned() else {
                     self.zoxide = Some(picker);
-                    return;
+                    return Outcome::Continue;
                 };
-                self.jump_to(entry.node_id);
+                match entry.node_id {
+                    Some(id) => self.jump_to(id),
+                    None => return Outcome::Rescan(entry.path),
+                }
             }
             Action::ZoxideCancel => self.zoxide = None,
             _ => {}
         }
+        Outcome::Continue
     }
 
     fn jump_to(&mut self, id: usize) {
@@ -333,8 +356,7 @@ impl App {
         }
 
         if self.zoxide.is_some() {
-            self.handle_zoxide_action(action);
-            return Outcome::Continue;
+            return self.handle_zoxide_action(action);
         }
 
         self.notice = None;
@@ -784,7 +806,7 @@ mod tests {
     }
 
     #[test]
-    fn zoxide_picker_filters_dedupes_and_jumps() {
+    fn zoxide_picker_keeps_frecency_order_dedupes_and_jumps() {
         let mut tree = synthetic_tree();
         let projects = tree.add_child(0, OsString::from("projects"), 300, true);
         let alpha = tree.add_child(projects, OsString::from("alpha"), 200, true);
@@ -800,32 +822,58 @@ mod tests {
         ]);
 
         let picker = app.zoxide.as_ref().unwrap();
-        assert_eq!(picker.entries.len(), 2);
-        assert_eq!(picker.entries[0].node_id, alpha);
-        assert_eq!(picker.entries[0].label, "/projects/alpha");
-        assert_eq!(picker.entries[1].node_id, beta);
+        assert_eq!(picker.entries.len(), 3);
+        assert_eq!(picker.entries[0].node_id, Some(beta));
+        assert_eq!(picker.entries[0].label, "/projects/beta");
+        assert_eq!(picker.entries[1].node_id, Some(alpha));
+        assert_eq!(picker.entries[2].node_id, None);
+        assert_eq!(picker.entries[2].label, "/tmp/elsewhere");
         assert_eq!(app.current_dir, ROOT_INDEX);
 
         app.handle_action(Action::ZoxideChar('b'));
         assert_eq!(app.zoxide_matches().len(), 1);
-        assert_eq!(app.zoxide_matches()[0].node_id, beta);
-        app.handle_action(Action::ZoxideBackspace);
-        assert_eq!(app.zoxide_matches().len(), 2);
-        app.handle_action(Action::ZoxideChar(' '));
-        app.handle_action(Action::ZoxideChar('a'));
-        app.handle_action(Action::ZoxideChar('p'));
-        assert_eq!(app.zoxide_matches().len(), 1);
-        assert_eq!(app.zoxide_matches()[0].node_id, alpha);
-        app.handle_action(Action::ZoxideBackspace);
-        app.handle_action(Action::ZoxideBackspace);
-        app.handle_action(Action::ZoxideBackspace);
-        assert_eq!(app.zoxide_matches().len(), 2);
-        app.handle_action(Action::ZoxideNext);
-        assert_eq!(app.zoxide.as_ref().unwrap().selected, 1);
-        app.handle_action(Action::ZoxideAccept);
 
+        for character in "eta".chars() {
+            app.handle_action(Action::ZoxideChar(character));
+        }
+        assert_eq!(app.zoxide_matches().len(), 1);
+        assert_eq!(app.zoxide_matches()[0].node_id, Some(beta));
+
+        for _ in 0.."beta".len() {
+            app.handle_action(Action::ZoxideBackspace);
+        }
+        for character in "proj ap".chars() {
+            app.handle_action(Action::ZoxideChar(character));
+        }
+        assert_eq!(app.zoxide_matches().len(), 1);
+        assert_eq!(app.zoxide_matches()[0].node_id, Some(alpha));
+
+        app.handle_action(Action::ZoxideAccept);
         assert!(app.zoxide.is_none());
-        assert_eq!(app.current_dir, beta);
+        assert_eq!(app.current_dir, alpha);
+    }
+
+    #[test]
+    fn zoxide_picker_outside_tree_requests_rescan() {
+        let tree = synthetic_tree();
+        let mut app = App::new(tree, PathBuf::from("/tmp/diskx-test"));
+        let outside = PathBuf::from("/tmp/elsewhere");
+        app.open_zoxide_picker_with(vec![outside.clone()]);
+
+        let outcome = app.handle_action(Action::ZoxideAccept);
+
+        assert_eq!(outcome, Outcome::Rescan(outside));
+        assert!(app.zoxide.is_none());
+        assert_eq!(app.current_dir, ROOT_INDEX);
+
+        app.open_zoxide_picker_with(Vec::new());
+        assert!(app.zoxide.is_none());
+        assert!(
+            app.notice
+                .as_deref()
+                .unwrap_or("")
+                .contains("No zoxide directories")
+        );
     }
 
     #[test]
@@ -835,6 +883,15 @@ mod tests {
         assert!(path_matches("/tmp/diskx-test/projects/alpha", ""));
         assert!(!path_matches("/tmp/diskx-test/projects/alpha", "ap proj"));
         assert!(!path_matches("/tmp/diskx-test/projects/alpha", "zzz"));
+    }
+
+    #[test]
+    fn path_matches_requires_each_token_in_one_component() {
+        let ryujinx = "/var/app/io.github.ryubing.Ryujinx/config/Ryujinx";
+        assert!(!path_matches(ryujinx, "proj"));
+        assert!(path_matches("/home/me/Projects/diskx", "proj"));
+        assert!(path_matches("/home/me/Projects/diskx", "proj disk"));
+        assert!(!path_matches("/home/me/Projects/diskx", "disk proj"));
     }
 
     #[test]
@@ -861,26 +918,16 @@ mod tests {
         assert_eq!(app.zoxide.as_ref().unwrap().query, "proj ap");
         let matches = app.zoxide_matches();
         assert_eq!(matches.len(), 1);
-        assert_eq!(matches[0].node_id, alpha);
+        assert_eq!(matches[0].node_id, Some(alpha));
     }
 
     #[test]
-    fn zoxide_picker_cancel_and_empty_results_keep_the_view() {
+    fn zoxide_picker_cancel_and_no_match_keep_the_view() {
         let mut tree = synthetic_tree();
         let sub = tree.add_child(0, OsString::from("sub"), 100, true);
         tree.nodes[0].size = 100;
         let mut app = App::new(tree, PathBuf::from("/tmp/diskx-test"));
 
-        app.open_zoxide_picker_with(vec![PathBuf::from("/tmp/outside")]);
-        assert!(app.zoxide.is_none());
-        assert!(
-            app.notice
-                .as_deref()
-                .unwrap_or("")
-                .contains("No zoxide directories")
-        );
-
-        app.notice = None;
         app.open_zoxide_picker_with(vec![PathBuf::from("/tmp/diskx-test/sub")]);
         app.handle_action(Action::ZoxideChar('n'));
         app.handle_action(Action::ZoxideChar('o'));

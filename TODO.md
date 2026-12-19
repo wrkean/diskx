@@ -9,4 +9,3 @@ Not implemented by design; candidates for later:
 - Configuration file for keymap/tunables.
 - File-type coloring.
 - Undo/trash for deletions.
-- Re-root or rescan when a zoxide entry lies outside the scanned tree.
