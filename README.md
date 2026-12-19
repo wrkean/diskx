@@ -10,7 +10,6 @@ the keyboard.
 ## Requirements
 
 - Linux or macOS
-- Rust toolchain (edition 2024; tested with rustc 1.99.1)
 - A terminal font with Nerd Font glyphs for the file-type icons (plain ASCII
   still works, but icons may render as boxes without one)
 
@@ -52,17 +51,19 @@ xattr -d com.apple.quarantine ~/.local/bin/diskx 2>/dev/null || true
 
 ### From source
 
+Building requires the Rust toolchain (edition 2024; tested with rustc 1.99.1),
+for example via [rustup](https://rustup.rs):
+
 ```bash
 cargo install --path .
 # or
 cargo build --release
 ```
 
-## Build and run
+## Usage
 
 ```bash
-cargo build --release
-target/release/diskx [PATH] [--cwd-file FILE]
+diskx [PATH] [--cwd-file FILE]
 
 # or during development
 cargo run -- [PATH] [--cwd-file FILE]
@@ -79,7 +80,7 @@ cargo run -- [PATH] [--cwd-file FILE]
 | `Enter` | Enter the selected directory (files do nothing) |
 | `h` / `Left` / `Backspace` (also `u`) | Go up one level; at the scan root, rescan the parent directory |
 | `g` / `G` | Select first / last visible row |
-| `z` | Optional zoxide jump: filter zoxide directories inside the scan and jump (type to filter, `↑`/`↓` choose, `Enter` jump, `Esc` cancel) |
+| `z` | Optional zoxide jump: pick from your zoxide database (type to filter, `↑`/`↓` choose, `Enter` jump, `Esc` cancel) |
 | `d` | Delete selected item (opens confirmation modal) |
 | `y` / `n` (or `Esc`) | Confirm / cancel in the delete prompt; any non-`y` key cancels |
 | `Q` | Quit and `cd` to the currently viewed directory (writes `--cwd-file`) |
