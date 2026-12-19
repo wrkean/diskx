@@ -51,14 +51,21 @@ xattr -d com.apple.quarantine ~/.local/bin/diskx 2>/dev/null || true
 
 ### From source
 
-Building requires the Rust toolchain (edition 2024; tested with rustc 1.99.1),
-for example via [rustup](https://rustup.rs):
+Requires a recent stable Rust toolchain (edition 2024; tested with rustc
+1.99.1), installed for example via [rustup](https://rustup.rs).
 
 ```bash
+# install straight from GitHub into ~/.cargo/bin
+cargo install --git https://github.com/wrkean/diskx
+
+# or, from a checkout
+git clone https://github.com/wrkean/diskx
+cd diskx
 cargo install --path .
-# or
-cargo build --release
+cargo run --release -- .        # run without installing
 ```
+
+`cargo build --release` leaves the binary at `target/release/diskx`.
 
 ## Usage
 
