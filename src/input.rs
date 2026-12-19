@@ -5,6 +5,7 @@ pub enum Mode {
     Normal,
     DeleteConfirm,
     ZoxideInput,
+    Filter,
     Help,
 }
 
@@ -27,6 +28,11 @@ pub enum Action {
     ZoxidePrevious,
     ZoxideAccept,
     ZoxideCancel,
+    StartFilter,
+    FilterChar(char),
+    FilterBackspace,
+    FilterAccept,
+    FilterCancel,
     ToggleHelp,
     QuitCd,
     Quit,
@@ -161,6 +167,16 @@ pub fn map_key(key: KeyEvent, mode: Mode, keymap: &Keymap) -> Option<Action> {
         return Some(Action::ToggleHelp);
     }
 
+    if mode == Mode::Filter {
+        return match key.code {
+            KeyCode::Enter => Some(Action::FilterAccept),
+            KeyCode::Esc => Some(Action::FilterCancel),
+            KeyCode::Backspace => Some(Action::FilterBackspace),
+            KeyCode::Char(character) => Some(Action::FilterChar(character)),
+            _ => None,
+        };
+    }
+
     if mode == Mode::ZoxideInput {
         return match key.code {
             KeyCode::Enter => Some(Action::ZoxideAccept),
@@ -175,6 +191,7 @@ pub fn map_key(key: KeyEvent, mode: Mode, keymap: &Keymap) -> Option<Action> {
 
     match key.code {
         KeyCode::Char('?') => Some(Action::ToggleHelp),
+        KeyCode::Char('/') => Some(Action::StartFilter),
         KeyCode::Char('Q') => Some(Action::QuitCd),
         KeyCode::Char('q') | KeyCode::Esc => Some(Action::Quit),
         code => keymap.action(code),
@@ -222,6 +239,7 @@ mod tests {
             (KeyCode::Char('d'), Action::Delete),
             (KeyCode::Char('z'), Action::ZoxideOpen),
             (KeyCode::Char('?'), Action::ToggleHelp),
+            (KeyCode::Char('/'), Action::StartFilter),
             (KeyCode::Char('Q'), Action::QuitCd),
             (KeyCode::Char('q'), Action::Quit),
             (KeyCode::Esc, Action::Quit),
@@ -229,6 +247,22 @@ mod tests {
         for (code, action) in cases {
             assert_eq!(map(code, Mode::Normal), Some(action));
         }
+    }
+
+    #[test]
+    fn filter_mode_edits_and_finishes_the_query() {
+        let cases = [
+            (KeyCode::Char('a'), Action::FilterChar('a')),
+            (KeyCode::Char('/'), Action::FilterChar('/')),
+            (KeyCode::Char(' '), Action::FilterChar(' ')),
+            (KeyCode::Backspace, Action::FilterBackspace),
+            (KeyCode::Enter, Action::FilterAccept),
+            (KeyCode::Esc, Action::FilterCancel),
+        ];
+        for (code, action) in cases {
+            assert_eq!(map(code, Mode::Filter), Some(action));
+        }
+        assert_eq!(map(KeyCode::Left, Mode::Filter), None);
     }
 
     #[test]

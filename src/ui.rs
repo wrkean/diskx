@@ -108,7 +108,14 @@ fn draw_footer(frame: &mut Frame, area: Rect, app: &App) {
     }
 
     let status_area = Rect::new(area.x, area.y, area.width, 1);
-    let (status_text, status_style) = if let Some(notice) = &app.notice {
+    let (status_text, status_style) = if app.filtering {
+        (
+            format!(" /{}█  Enter keep  Esc clear", app.filter_query),
+            Style::new()
+                .fg(Color::LightYellow)
+                .add_modifier(Modifier::BOLD),
+        )
+    } else if let Some(notice) = &app.notice {
         (
             format!(" ! {notice}"),
             Style::new()
@@ -133,6 +140,9 @@ fn draw_footer(frame: &mut Frame, area: Rect, app: &App) {
     };
 
     let mut status_text = status_text;
+    if !app.filtering && !app.filter_query.is_empty() {
+        status_text.push_str(&format!("  /{}", app.filter_query));
+    }
     if app.tree.unreadable > 0 {
         status_text.push_str(&format!("  |  {} entries unreadable", app.tree.unreadable));
     }
@@ -437,6 +447,7 @@ pub fn help_lines(keymap: &Keymap) -> Vec<String> {
     lines.push(format!("  {:<20} {}", "quit", "q, Esc"));
     lines.push(format!("  {:<20} {}", "quit and cd", "Q"));
     lines.push(format!("  {:<20} {}", "confirm delete", "y"));
+    lines.push(format!("  {:<20} {}", "filter list", "/"));
     lines.push(format!("  {:<20} {}", "toggle help", "?"));
     lines.push(String::new());
     lines.push(" zoxide picker: type to filter, ↑/↓ choose, Enter jump, Esc cancel".to_string());
@@ -694,6 +705,26 @@ mod tests {
         assert_eq!(icon_for("LICENSE", false, false), ICON_TEXT);
         assert_eq!(icon_for("mystery.xyz", false, false), ICON_FILE);
         assert_eq!(icon_for("no-extension", false, false), ICON_FILE);
+    }
+
+    #[test]
+    fn draws_filter_prompt_and_applied_query() {
+        let mut tree = Tree::new();
+        tree.add_root(OsString::from("root"));
+        tree.add_child(0, OsString::from("big.bin"), 1024, false);
+        tree.nodes[0].size = 1024;
+        let mut app = App::new(tree, PathBuf::from("/tmp/diskx-ui-test"));
+        app.filtering = true;
+        app.filter_query = "big".to_string();
+
+        let backend = TestBackend::new(80, 24);
+        let mut terminal = Terminal::new(backend).unwrap();
+        terminal.draw(|frame| draw(frame, &app)).unwrap();
+
+        let text = buffer_text(&terminal);
+        assert!(text.contains("/big"));
+        assert!(text.contains("Enter keep"));
+        assert!(text.contains("Esc clear"));
     }
 
     #[test]

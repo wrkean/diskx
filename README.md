@@ -80,6 +80,7 @@ cargo run -- [PATH] [--cwd-file FILE]
 | `Enter` | Enter the selected directory (files do nothing) |
 | `h` / `Left` / `Backspace` (also `u`) | Go up one level; at the scan root, rescan the parent directory |
 | `g` / `G` | Select first / last visible row |
+| `/` | Filter the current list (type to narrow, `Enter` keeps, `Esc` clears) |
 | `?` | Toggle the help pane (lists the active keymap) |
 | `z` | Optional zoxide jump: pick from your zoxide database (type to filter, `↑`/`↓` choose, `Enter` jump, `Esc` cancel) |
 | `d` | Delete selected item (opens confirmation modal) |
@@ -91,8 +92,8 @@ cargo run -- [PATH] [--cwd-file FILE]
 
 On first startup `diskx` writes the default keybindings to
 `$XDG_CONFIG_HOME/diskx/config.toml` (usually `~/.config/diskx/config.toml`).
-Use `--config FILE` to read another file. `q`, `Esc`, `Q`, and the delete
-confirmation `y` are fixed and cannot be rebound.
+Use `--config FILE` to read another file. `q`, `Esc`, `Q`, `/`, `?`, and the
+delete confirmation `y` are fixed and cannot be rebound.
 
 ```toml
 [keymap]
@@ -170,6 +171,10 @@ and every other feature keeps working.
   counted), and directory trees do not cross filesystem/mount boundaries.
   Unreadable entries are skipped and reported as `N entries unreadable` in the
   status line.
+- **Filtering:** `/` filters the rows currently listed (including expanded
+  children) by fuzzy-matching the query against each item's path; `Enter` keeps
+  the filter, `Esc` clears it. The filter is cleared when you enter or leave a
+  directory.
 - **Deletion:** `d` opens a modal with the full path, file/directory type, and
   size. Only `y` confirms. Files and symlinks use `remove_file`; directories use
   `remove_dir_all`. The scan root, paths outside the scanned tree, and `/` are

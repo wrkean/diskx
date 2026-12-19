@@ -65,6 +65,8 @@ fn run(
         if let Event::Key(key) = event::read()? {
             let mode = if app.help {
                 Mode::Help
+            } else if app.filtering {
+                Mode::Filter
             } else if app.zoxide.is_some() {
                 Mode::ZoxideInput
             } else if app.prompt.is_some() {

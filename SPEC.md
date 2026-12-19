@@ -146,6 +146,7 @@ Default keymap:
 | `Enter` | Enter selected directory (files do nothing) |
 | `h` / `Left` / `Backspace` / `u` | Go up to parent directory (rescan parent at the scan root) |
 | `g` / `G` | Select first / last visible row |
+| `/` | Filter the current list (type to narrow, `Enter` keeps, `Esc` clears) |
 | `?` | Toggle the help pane (lists the active keymap and fixed keys) |
 | `z` | Open optional zoxide jump picker (requires the `zoxide` binary) |
 | `d` | Delete selected item (opens confirmation) |
@@ -160,6 +161,12 @@ Details:
 
 - `j`/`k` move linearly through visible rows and stop at the ends. `g`/`G` jump
   to the first/last visible row (largest/smallest visible item).
+- `/` starts filtering the currently listed rows (including expanded children).
+  The query fuzzy-matches each row's path with component-aware keywords;
+  printable keys edit the query, `Backspace` deletes, `Enter` keeps the filter,
+  and `Esc` clears it. While a filter is active, rows are narrowed and selection
+  falls back to the first match. Entering or leaving a directory clears the
+  filter.
 - `z` opens an optional zoxide picker over the user's existing database
   (`zoxide query -l`) in zoxide's frecency order. Typing filters with fuzzy,
   component-aware keywords: each token must match as a subsequence inside one
@@ -198,8 +205,8 @@ Details:
   case-insensitive named key: `Enter`, `Esc`, `Backspace`, `Tab`, `Space`, `Up`,
   `Down`, `Left`, `Right`, `Home`, `End`, `PageUp`, `PageDown`, `Delete`,
   `Insert`, `F1`–`F12`.
-- `q`, `Esc`, `Q`, `?`, and the delete-confirmation `y` are fixed and cannot be
-  rebound; the zoxide picker's editing keys are also fixed.
+- `q`, `Esc`, `Q`, `/`, `?`, and the delete-confirmation `y` are fixed and
+  cannot be rebound; the zoxide picker's editing keys are also fixed.
 - Invalid TOML, unknown settings/actions, unknown key names, reserved keys, and
   duplicate keys across actions must not abort the app: use the default keymap
   and show a notice in the status line. Read/write errors behave the same way.

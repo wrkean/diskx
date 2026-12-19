@@ -125,6 +125,8 @@ pub struct App {
     pub prompt: Option<DeletePrompt>,
     pub zoxide: Option<ZoxidePicker>,
     pub help: bool,
+    pub filter_query: String,
+    pub filtering: bool,
     pub keymap: Keymap,
     pub notice: Option<String>,
 }
@@ -140,6 +142,8 @@ impl App {
             prompt: None,
             zoxide: None,
             help: false,
+            filter_query: String::new(),
+            filtering: false,
             keymap: Keymap::default(),
             notice: None,
         };
@@ -176,6 +180,19 @@ impl App {
     pub fn visible_rows(&self) -> Vec<Row> {
         let mut rows = Vec::new();
         self.push_visible_rows(self.current_dir, 0, &mut rows);
+        if !self.filter_query.is_empty() {
+            rows.retain(|row| {
+                let path = self.tree.node_path(&self.root_path, row.node_id);
+                path_matches(&path.to_string_lossy(), &self.filter_query)
+            });
+            for index in 0..rows.len() {
+                let depth = rows[index].depth;
+                rows[index].is_last = rows[index + 1..]
+                    .iter()
+                    .find(|row| row.depth <= depth)
+                    .is_none_or(|row| row.depth < depth);
+            }
+        }
         rows
     }
 
@@ -344,15 +361,45 @@ impl App {
     }
 
     fn jump_to(&mut self, id: usize) {
+        self.clear_filter();
         self.current_dir = id;
         self.expanded.clear();
         self.selected = None;
         self.normalize_selection();
     }
 
+    fn handle_filter_action(&mut self, action: Action) {
+        match action {
+            Action::FilterChar(character) => {
+                self.filter_query.push(character);
+                self.normalize_selection();
+            }
+            Action::FilterBackspace => {
+                self.filter_query.pop();
+                self.normalize_selection();
+            }
+            Action::FilterAccept => self.filtering = false,
+            Action::FilterCancel => {
+                self.clear_filter();
+                self.normalize_selection();
+            }
+            _ => {}
+        }
+    }
+
+    fn clear_filter(&mut self) {
+        self.filtering = false;
+        self.filter_query.clear();
+    }
+
     pub fn handle_action(&mut self, action: Action) -> Outcome {
         if self.help {
             self.help = false;
+            return Outcome::Continue;
+        }
+
+        if self.filtering {
+            self.handle_filter_action(action);
             return Outcome::Continue;
         }
 
@@ -389,6 +436,7 @@ impl App {
             Action::SelectLast => self.select_last(),
             Action::Delete => self.open_delete_prompt(),
             Action::ZoxideOpen => self.open_zoxide_picker(),
+            Action::StartFilter => self.filtering = true,
             Action::ToggleHelp => self.help = true,
             Action::ConfirmDelete | Action::CancelDelete => {}
             Action::ZoxideChar(_)
@@ -396,7 +444,11 @@ impl App {
             | Action::ZoxideNext
             | Action::ZoxidePrevious
             | Action::ZoxideAccept
-            | Action::ZoxideCancel => {}
+            | Action::ZoxideCancel
+            | Action::FilterChar(_)
+            | Action::FilterBackspace
+            | Action::FilterAccept
+            | Action::FilterCancel => {}
             Action::QuitCd => return Outcome::QuitCd,
             Action::Quit => return Outcome::Quit,
         }
@@ -479,6 +531,7 @@ impl App {
         if !self.tree.nodes[id].is_dir {
             return;
         }
+        self.clear_filter();
         self.current_dir = id;
         self.expanded.clear();
         self.selected = None;
@@ -491,6 +544,7 @@ impl App {
         let Some(id) = zoxide::resolve(&self.tree, &self.root_path, path) else {
             return false;
         };
+        self.clear_filter();
         self.current_dir = ROOT_INDEX;
         self.expanded.clear();
         self.selected = Some(id);
@@ -500,6 +554,7 @@ impl App {
     fn go_up(&mut self) -> Outcome {
         if let Some(parent) = self.tree.nodes[self.current_dir].parent {
             let left = self.current_dir;
+            self.clear_filter();
             self.current_dir = parent;
             self.expanded.clear();
             self.selected = Some(left);
@@ -945,6 +1000,43 @@ mod tests {
                 .unwrap_or("")
                 .contains("No zoxide directories")
         );
+    }
+
+    #[test]
+    fn filter_narrows_rows_and_clears_on_cancel_or_view_change() {
+        let mut tree = synthetic_tree();
+        let sub = tree.add_child(0, OsString::from("sub"), 300, true);
+        let alpha = tree.add_child(sub, OsString::from("alpha"), 100, true);
+        let beta = tree.add_child(0, OsString::from("beta"), 200, false);
+        tree.nodes[0].size = 500;
+        let mut app = App::new(tree, PathBuf::from("/tmp/diskx-test"));
+        assert_eq!(row_ids(&app), vec![sub, beta]);
+
+        app.handle_action(Action::StartFilter);
+        for character in "bet".chars() {
+            app.handle_action(Action::FilterChar(character));
+        }
+        assert!(app.filtering);
+        assert_eq!(row_ids(&app), vec![beta]);
+        assert_eq!(app.selected, Some(beta));
+
+        app.handle_action(Action::FilterCancel);
+        assert!(!app.filtering);
+        assert_eq!(app.filter_query, "");
+        assert_eq!(row_ids(&app), vec![sub, beta]);
+
+        app.handle_action(Action::StartFilter);
+        for character in "sub".chars() {
+            app.handle_action(Action::FilterChar(character));
+        }
+        app.handle_action(Action::FilterAccept);
+        assert!(!app.filtering);
+        assert_eq!(row_ids(&app), vec![sub]);
+
+        app.handle_action(Action::Enter);
+        assert_eq!(app.current_dir, sub);
+        assert_eq!(app.filter_query, "");
+        assert_eq!(row_ids(&app), vec![alpha]);
     }
 
     #[test]
