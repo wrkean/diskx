@@ -26,7 +26,7 @@ Do not build:
 - Mouse support (keep input separable behind `Action`).
 - Windows support, remote/network scanning.
 - Scan history, caching, or scan diffs.
-- A config file; hardcode defaults as named constants.
+- A general configuration system beyond keymap customization in v1.
 - File-type coloring.
 - Undo or trash for deletions.
 - A subshell/"open shell here" key; `--cwd-file` is the handoff mechanism.
@@ -53,7 +53,9 @@ cargo clippy --all-targets --all-features -- -D warnings
 cargo fmt --check
 ```
 
-CLI contract: `diskx [PATH] [--cwd-file FILE]`. `PATH` defaults to `.`.
+CLI contract: `diskx [PATH] [--cwd-file FILE] [--config FILE]`. `PATH` defaults
+to `.`; `--config` defaults to `$XDG_CONFIG_HOME/diskx/config.toml` or
+`~/.config/diskx/config.toml`.
 
 ## Project Structure
 
@@ -66,8 +68,10 @@ src/
   main.rs                 → arg parsing, terminal setup/teardown, event loop
   scan.rs                 → filesystem walk → arena tree, size semantics, progress
   tree.rs                 → Node, arena, deletion, ancestor size propagation
-  input.rs                → key events → Action enum
+  input.rs                → key events → Action enum, keymap lookup
   app.rs                  → sorted list rows, expansion, selection, delete state
+  config.rs               → config.toml defaults, loading, keymap parsing
+  zoxide.rs               → optional zoxide directory list and path resolution
   ui.rs                   → Ratatui rendering (list/bars, status, modal, progress)
 ```
 
@@ -147,6 +151,9 @@ Default keymap:
 | `Q` | Quit and cd to current directory (writes `--cwd-file` if given) |
 | `q` / `Esc` | Quit without cd (writes nothing) |
 
+The normal-mode bindings above (except `q`, `Esc`, `Q`) are configurable; see
+Configuration below.
+
 Details:
 
 - `j`/`k` move linearly through visible rows and stop at the ends. `g`/`G` jump
@@ -172,6 +179,28 @@ Details:
   directory that was left (so repeated `h` walks to `/`); at `/` it is a no-op.
 - On startup the current directory is the scan root and the largest item is
   selected.
+
+### Configuration
+
+- Config file: `$XDG_CONFIG_HOME/diskx/config.toml`, falling back to
+  `~/.config/diskx/config.toml` on Linux and macOS; `--config FILE` overrides.
+- On first startup, if the file does not exist, create it (and parent
+  directories) containing the default keymap with comments. Never overwrite an
+  existing file.
+- Schema: one `[keymap]` table. Each entry maps an action name (`next`,
+  `previous`, `expand`, `enter`, `up`, `first`, `last`, `delete`, `zoxide`) to
+  either a single key string or an array of key strings; `[]` disables the
+  action. Specified actions replace their entire default binding list;
+  unspecified actions keep defaults.
+- Key names: a single character (case-sensitive, including `" "`) or a
+  case-insensitive named key: `Enter`, `Esc`, `Backspace`, `Tab`, `Space`, `Up`,
+  `Down`, `Left`, `Right`, `Home`, `End`, `PageUp`, `PageDown`, `Delete`,
+  `Insert`, `F1`–`F12`.
+- `q`, `Esc`, `Q`, and the delete-confirmation `y` are fixed and cannot be
+  rebound; the zoxide picker's editing keys are also fixed.
+- Invalid TOML, unknown settings/actions, unknown key names, reserved keys, and
+  duplicate keys across actions must not abort the app: use the default keymap
+  and show a notice in the status line. Read/write errors behave the same way.
 
 ### Delete
 
@@ -247,7 +276,7 @@ of magic numbers. Comments only for non-obvious invariants.
 - Ask first: adding dependencies beyond the listed stack, schema/CLI contract
   changes, deleting/changing user data outside temp test fixtures, weakening
   tests or lint rules.
-- Never: support Windows in v1, add mouse/remote/history/config features,
+- Never: support Windows in v1, add mouse/remote/history features,
   follow symlinks during scan/delete, print `--cwd-file` path to stdout, commit
   secrets, test deletion on real user paths.
 

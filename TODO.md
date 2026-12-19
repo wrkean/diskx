@@ -6,6 +6,5 @@ Not implemented by design; candidates for later:
 - Background scanning with incremental rendering as results arrive.
 - Explicit rescan key on the existing scan root.
 - Scan history, caching, or diffs between scans.
-- Configuration file for keymap/tunables.
 - File-type coloring.
 - Undo/trash for deletions.

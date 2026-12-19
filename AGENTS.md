@@ -18,9 +18,10 @@ the active plan.
 - `src/main.rs`: CLI args, terminal setup/teardown, event loop
 - `src/scan.rs`: filesystem walk, disk-usage semantics, progress
 - `src/tree.rs`: arena tree, ancestor size updates, deletion
-- `src/input.rs`: key events to `Action`
+- `src/input.rs`: key events to `Action` and keymap lookup
 - `src/app.rs`: sorted list rows, inline expansion, selection, delete state,
   zoxide picker
+- `src/config.rs`: `config.toml` defaults, loading, and keymap parsing
 - `src/zoxide.rs`: optional zoxide directory list and path-to-node resolution
 - `src/ui.rs`: Ratatui rendering (list/bars, header, footer, modal, progress)
 - `SPEC.md`: living specification
@@ -35,8 +36,9 @@ the active plan.
 
 ## Boundaries
 
-- Do not add mouse, Windows, remote, history/cache, config, undo/trash, or
-  file-type coloring in v1; record deferred ideas in `TODO.md`.
+- Do not add mouse, Windows, remote, history/cache, undo/trash, or file-type
+  coloring; record deferred ideas in `TODO.md`. Configuration is limited to the
+  keymap in `config.toml`.
 - Never test deletion on real user paths.
 - Ask before adding dependencies beyond the stack in `SPEC.md`.
 - Do not commit secrets or print the `--cwd-file` path to stdout.

@@ -86,6 +86,33 @@ cargo run -- [PATH] [--cwd-file FILE]
 | `Q` | Quit and `cd` to the currently viewed directory (writes `--cwd-file`) |
 | `q` / `Esc` | Quit without `cd` (leaves `--cwd-file` untouched) |
 
+## Configuration
+
+On first startup `diskx` writes the default keybindings to
+`$XDG_CONFIG_HOME/diskx/config.toml` (usually `~/.config/diskx/config.toml`).
+Use `--config FILE` to read another file. `q`, `Esc`, `Q`, and the delete
+confirmation `y` are fixed and cannot be rebound.
+
+```toml
+[keymap]
+next = ["j", "Down"]
+previous = ["k", "Up"]
+expand = ["l", "Right"]
+enter = "Enter"          # a single key can be a plain string
+up = ["h", "Left", "Backspace", "u"]
+first = ["g"]
+last = ["G"]
+delete = ["d"]
+zoxide = ["z"]
+# first = []             # [] disables an action
+```
+
+Each action replaces its whole default list; actions you do not mention keep
+their defaults. Key names are a single character (`j`, `G`, `" "`) or one of
+`Enter`, `Esc`, `Backspace`, `Tab`, `Space`, `Up`, `Down`, `Left`, `Right`,
+`Home`, `End`, `PageUp`, `PageDown`, `Delete`, `Insert`, `F1`–`F12`. Invalid
+entries fall back to the default keymap with a notice in the status line.
+
 ## Quit and cd
 
 Add this shell function to your shell config:
