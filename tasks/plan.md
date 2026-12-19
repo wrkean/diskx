@@ -29,31 +29,31 @@ with confirmation on a frozen layout, and support quit-and-cd via `--cwd-file`.
 
 ### Phase 1: Foundation
 
-- [ ] Task 1: Dependencies and scan/tree core (`src/tree.rs`, `src/scan.rs`)
-- [ ] Task 2: Pure layout algorithm (`src/layout.rs`)
-- [ ] Task 3: Pure spatial navigation (`src/nav.rs`)
+- [x] Task 1: Dependencies and scan/tree core (`src/tree.rs`, `src/scan.rs`)
+- [x] Task 2: Pure layout algorithm (`src/layout.rs`)
+- [x] Task 3: Pure spatial navigation (`src/nav.rs`)
 
 ### Checkpoint: Foundation
-- [ ] `cargo test` passes; scan/layout/nav acceptance tests green
+- [x] `cargo test` passes; scan/layout/nav acceptance tests green
 
 ### Phase 2: TUI and interaction
 
-- [ ] Task 4: Input mapping and app/UI static rendering (`src/input.rs`, `src/ui.rs`, `src/main.rs`)
-- [ ] Task 5: Drill/up, selection restoration, navigation wiring
-- [ ] Task 6: Delete confirmation, deletion, frozen layout, error reporting
-- [ ] Task 7: `--cwd-file` quit-and-cd, header/footer/status polish, resize
+- [x] Task 4: Input mapping and app/UI static rendering (`src/input.rs`, `src/ui.rs`, `src/main.rs`)
+- [x] Task 5: Drill/up, selection restoration, navigation wiring
+- [x] Task 6: Delete confirmation, deletion, frozen layout, error reporting
+- [x] Task 7: `--cwd-file` quit-and-cd, header/footer/status polish, resize
 
 ### Checkpoint: Core Features
-- [ ] App builds, manual TUI checks pass, delete/cwd behavior verified
+- [x] App builds, manual TUI checks pass, delete/cwd behavior verified
 
 ### Phase 3: Polish and hardening
 
-- [ ] Task 8: Scan progress indicator, unreadable count, README docs, final verification
+- [x] Task 8: Scan progress indicator, unreadable count, README docs, final verification
 
 ### Checkpoint: Complete
-- [ ] `cargo fmt --check`, clippy `-D warnings`, `cargo test` pass
-- [ ] Manual check at multiple terminal sizes and real directory
-- [ ] README documents usage/keymap/shell function; deferred ideas in `TODO.md`
+- [x] `cargo fmt --check`, clippy `-D warnings`, `cargo test` pass
+- [x] Manual check at multiple terminal sizes and real directory
+- [x] README documents usage/keymap/shell function; deferred ideas in `TODO.md`
 
 ## Risks and Mitigations
 
