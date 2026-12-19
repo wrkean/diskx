@@ -15,6 +15,33 @@ const PERCENT_COLUMN_WIDTH: usize = 6;
 const MIN_BAR_WIDTH: usize = 8;
 const MAX_BAR_WIDTH: usize = 20;
 
+const ICON_FOLDER: &str = "\u{f07b}";
+const ICON_FOLDER_OPEN: &str = "\u{f07c}";
+const ICON_FILE: &str = "\u{f15b}";
+const ICON_RUST: &str = "\u{e7a8}";
+const ICON_MARKDOWN: &str = "\u{f48a}";
+const ICON_TEXT: &str = "\u{f15c}";
+const ICON_JSON: &str = "\u{e60b}";
+const ICON_JAVASCRIPT: &str = "\u{e74e}";
+const ICON_TYPESCRIPT: &str = "\u{e628}";
+const ICON_PYTHON: &str = "\u{e73c}";
+const ICON_TERMINAL: &str = "\u{f489}";
+const ICON_C: &str = "\u{e61e}";
+const ICON_CPP: &str = "\u{e61d}";
+const ICON_GO: &str = "\u{e724}";
+const ICON_HTML: &str = "\u{e736}";
+const ICON_CSS: &str = "\u{e749}";
+const ICON_IMAGE: &str = "\u{f1c5}";
+const ICON_PDF: &str = "\u{f1c1}";
+const ICON_ARCHIVE: &str = "\u{f1c6}";
+const ICON_MUSIC: &str = "\u{f1c7}";
+const ICON_VIDEO: &str = "\u{f1c8}";
+const ICON_BINARY: &str = "\u{f085}";
+const ICON_DATABASE: &str = "\u{f1c0}";
+const ICON_GEAR: &str = "\u{f013}";
+const ICON_GIT: &str = "\u{f1d3}";
+const ICON_LOCK: &str = "\u{f023}";
+
 fn split_areas(area: Rect) -> (Rect, Rect, Rect) {
     let header_height = area.height.min(HEADER_HEIGHT);
     let remaining = area.height.saturating_sub(header_height);
@@ -181,13 +208,62 @@ fn bar_width(width: usize) -> usize {
     }
 }
 
+/// Nerd Font glyph for a row. Uses the file name/extension, and falls back to
+/// a generic file icon for unknown types.
+pub fn icon_for(name: &str, is_dir: bool, expanded: bool) -> &'static str {
+    if is_dir {
+        return if expanded {
+            ICON_FOLDER_OPEN
+        } else {
+            ICON_FOLDER
+        };
+    }
+
+    let lower = name.to_ascii_lowercase();
+    match lower.as_str() {
+        "cargo.toml" | "cargo.lock" => return ICON_RUST,
+        ".gitignore" | ".gitattributes" | ".gitmodules" => return ICON_GIT,
+        "makefile" | "justfile" => return ICON_TERMINAL,
+        "license" | "licence" | "readme" => return ICON_TEXT,
+        _ => {}
+    }
+
+    let extension = lower.rsplit_once('.').map(|(_, ext)| ext).unwrap_or("");
+    match extension {
+        "rs" => ICON_RUST,
+        "md" | "markdown" => ICON_MARKDOWN,
+        "txt" | "log" | "csv" | "tsv" => ICON_TEXT,
+        "json" | "jsonl" | "yaml" | "yml" | "xml" => ICON_JSON,
+        "js" | "mjs" | "cjs" | "jsx" => ICON_JAVASCRIPT,
+        "ts" | "tsx" => ICON_TYPESCRIPT,
+        "py" | "pyi" | "ipynb" => ICON_PYTHON,
+        "sh" | "bash" | "zsh" | "fish" | "nu" => ICON_TERMINAL,
+        "c" | "h" => ICON_C,
+        "cpp" | "cc" | "cxx" | "hpp" | "hh" | "hxx" => ICON_CPP,
+        "go" => ICON_GO,
+        "html" | "htm" => ICON_HTML,
+        "css" | "scss" | "sass" | "less" => ICON_CSS,
+        "png" | "jpg" | "jpeg" | "gif" | "svg" | "webp" | "ico" | "bmp" | "tiff" => ICON_IMAGE,
+        "pdf" => ICON_PDF,
+        "zip" | "tar" | "gz" | "tgz" | "xz" | "zst" | "7z" | "rar" | "bz2" => ICON_ARCHIVE,
+        "mp3" | "wav" | "flac" | "ogg" | "m4a" | "aac" => ICON_MUSIC,
+        "mp4" | "mkv" | "webm" | "mov" | "avi" => ICON_VIDEO,
+        "bin" | "exe" | "o" | "so" | "dylib" | "a" | "dll" => ICON_BINARY,
+        "db" | "sqlite" | "sqlite3" | "sql" => ICON_DATABASE,
+        "toml" | "ini" | "conf" | "cfg" => ICON_GEAR,
+        "lock" => ICON_LOCK,
+        _ => ICON_FILE,
+    }
+}
+
 fn format_row(app: &App, row: Row, prefix: &str, total: u64, width: usize) -> String {
     let node = &app.tree.nodes[row.node_id];
     let mut name = node.name.to_string_lossy().into_owned();
     if row.is_dir {
         name.push('/');
     }
-    let label = format!("{prefix}{name}");
+    let icon = icon_for(&name, row.is_dir, row.expanded);
+    let label = format!("{prefix}{icon} {name}");
     let bar_width = bar_width(width);
     let fixed = 1
         + if bar_width > 0 { bar_width + 1 } else { 0 }
@@ -402,12 +478,32 @@ mod tests {
         terminal.draw(|frame| draw(frame, &app)).unwrap();
 
         let text = buffer_text(&terminal);
-        assert!(text.contains("▾ sub/"));
-        assert!(text.contains("├─ ▾ inner/"));
-        assert!(text.contains("    └─   deep.bin"));
-        assert!(text.contains("├─   child.bin"));
-        assert!(text.contains("└─   other.bin"));
+        assert!(text.contains(&format!("▾ {ICON_FOLDER_OPEN} sub/")));
+        assert!(text.contains("├─ ▾"));
+        assert!(text.contains("inner/"));
+        assert!(text.contains("    └─"));
+        assert!(text.contains("deep.bin"));
+        assert!(text.contains("├─"));
+        assert!(text.contains("child.bin"));
+        assert!(text.contains("other.bin"));
         assert!(text.contains("top.bin"));
+        assert!(text.contains(ICON_FOLDER_OPEN));
+        assert!(text.contains(ICON_BINARY));
+    }
+
+    #[test]
+    fn picks_icons_by_type_case_insensitively() {
+        assert_eq!(icon_for("src", true, false), ICON_FOLDER);
+        assert_eq!(icon_for("src", true, true), ICON_FOLDER_OPEN);
+        assert_eq!(icon_for("main.rs", false, false), ICON_RUST);
+        assert_eq!(icon_for("README.md", false, false), ICON_MARKDOWN);
+        assert_eq!(icon_for("PHOTO.PNG", false, false), ICON_IMAGE);
+        assert_eq!(icon_for("archive.tar.gz", false, false), ICON_ARCHIVE);
+        assert_eq!(icon_for("Cargo.toml", false, false), ICON_RUST);
+        assert_eq!(icon_for(".gitignore", false, false), ICON_GIT);
+        assert_eq!(icon_for("LICENSE", false, false), ICON_TEXT);
+        assert_eq!(icon_for("mystery.xyz", false, false), ICON_FILE);
+        assert_eq!(icon_for("no-extension", false, false), ICON_FILE);
     }
 
     #[test]
