@@ -57,12 +57,9 @@ pub struct ZoxidePicker {
 
 impl ZoxidePicker {
     pub fn matches(&self) -> Vec<&ZoxideEntry> {
-        let query = self.query.to_lowercase();
         self.entries
             .iter()
-            .filter(|entry| {
-                query.is_empty() || entry.path.to_string_lossy().to_lowercase().contains(&query)
-            })
+            .filter(|entry| path_matches(&entry.path.to_string_lossy(), &self.query))
             .collect()
     }
 
@@ -78,6 +75,19 @@ impl ZoxidePicker {
             self.selected = len - 1;
         }
     }
+}
+
+fn path_matches(path: &str, query: &str) -> bool {
+    let path = path.to_lowercase();
+    let mut chars = path.chars();
+    for token in query.split_whitespace() {
+        for wanted in token.to_lowercase().chars() {
+            if !chars.any(|character| character == wanted) {
+                return false;
+            }
+        }
+    }
+    true
 }
 
 pub struct App {
@@ -801,12 +811,57 @@ mod tests {
         assert_eq!(app.zoxide_matches()[0].node_id, beta);
         app.handle_action(Action::ZoxideBackspace);
         assert_eq!(app.zoxide_matches().len(), 2);
+        app.handle_action(Action::ZoxideChar(' '));
+        app.handle_action(Action::ZoxideChar('a'));
+        app.handle_action(Action::ZoxideChar('p'));
+        assert_eq!(app.zoxide_matches().len(), 1);
+        assert_eq!(app.zoxide_matches()[0].node_id, alpha);
+        app.handle_action(Action::ZoxideBackspace);
+        app.handle_action(Action::ZoxideBackspace);
+        app.handle_action(Action::ZoxideBackspace);
+        assert_eq!(app.zoxide_matches().len(), 2);
         app.handle_action(Action::ZoxideNext);
         assert_eq!(app.zoxide.as_ref().unwrap().selected, 1);
         app.handle_action(Action::ZoxideAccept);
 
         assert!(app.zoxide.is_none());
         assert_eq!(app.current_dir, beta);
+    }
+
+    #[test]
+    fn path_matches_handles_space_separated_tokens() {
+        assert!(path_matches("/tmp/diskx-test/projects/alpha", "proj ap"));
+        assert!(path_matches("/tmp/diskx-test/projects/alpha", " ap"));
+        assert!(path_matches("/tmp/diskx-test/projects/alpha", ""));
+        assert!(!path_matches("/tmp/diskx-test/projects/alpha", "ap proj"));
+        assert!(!path_matches("/tmp/diskx-test/projects/alpha", "zzz"));
+    }
+
+    #[test]
+    fn zoxide_space_separated_keywords_match_in_order() {
+        let mut tree = synthetic_tree();
+        let projects = tree.add_child(0, OsString::from("projects"), 300, true);
+        let alpha = tree.add_child(projects, OsString::from("alpha"), 200, true);
+        tree.add_child(projects, OsString::from("beta"), 100, true);
+        tree.nodes[0].size = 300;
+        let mut app = App::new(tree, PathBuf::from("/tmp/diskx-test"));
+        app.open_zoxide_picker_with(vec![
+            PathBuf::from("/tmp/diskx-test/projects/alpha"),
+            PathBuf::from("/tmp/diskx-test/projects/beta"),
+        ]);
+
+        app.handle_action(Action::ZoxideChar('p'));
+        app.handle_action(Action::ZoxideChar('r'));
+        app.handle_action(Action::ZoxideChar('o'));
+        app.handle_action(Action::ZoxideChar('j'));
+        app.handle_action(Action::ZoxideChar(' '));
+        app.handle_action(Action::ZoxideChar('a'));
+        app.handle_action(Action::ZoxideChar('p'));
+
+        assert_eq!(app.zoxide.as_ref().unwrap().query, "proj ap");
+        let matches = app.zoxide_matches();
+        assert_eq!(matches.len(), 1);
+        assert_eq!(matches[0].node_id, alpha);
     }
 
     #[test]

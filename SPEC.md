@@ -153,11 +153,12 @@ Details:
   to the first/last visible row (largest/smallest visible item).
 - `z` opens an optional zoxide picker: `zoxide query -l` is filtered to
   directories inside the scanned tree that still resolve to live nodes. Typing
-  filters by full path substring, `↑`/`↓`/`Tab` move the highlight, `Enter`
-  jumps the view to the highlighted directory, and `Esc` cancels. If zoxide is
-  missing or no directories match the tree, a notice is shown and nothing
-  changes. The picker is modal: printable keys edit the query instead of
-  triggering normal actions.
+  filters by path substring, where space-separated keywords match in order
+  (`proj ap` matches `.../projects/alpha`); `↑`/`↓`/`Tab` move the highlight,
+  `Enter` jumps the view to the highlighted directory, and `Esc` cancels. If
+  zoxide is missing or no directories match the tree, a notice is shown and
+  nothing changes. The picker is modal: printable keys edit the query instead
+  of triggering normal actions.
 - `l` toggles expansion for any selected directory row at any depth, showing or
   hiding its subtree recursively. Expansion on files is a no-op. Collapsing a
   nested directory hides its subtree; collapsing keeps selection valid.

@@ -126,7 +126,7 @@ fn draw_footer(frame: &mut Frame, area: Rect, app: &App) {
     if area.height >= 2 {
         let hint_area = Rect::new(area.x, area.y + 1, area.width, 1);
         let hint =
-            " j/k move  Enter enter  l expand  h up  g/G top/bottom  d delete  Q quit+cd  q quit";
+            " j/k move  l expand  Enter enter  h up  g/G  z zoxide  d delete  Q quit+cd  q quit";
         frame.render_widget(
             Paragraph::new(hint).style(Style::new().fg(Color::Gray)),
             hint_area,
@@ -533,6 +533,7 @@ mod tests {
         assert!(text.contains('░'));
         assert!(text.contains("66.7% of current"));
         assert!(text.contains("j/k move"));
+        assert!(text.contains("z zoxide"));
     }
 
     #[test]
