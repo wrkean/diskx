@@ -73,8 +73,13 @@ fn run(
                     }
                     return Ok(());
                 }
-                Outcome::Rescan(path) => match scan_app(terminal, path.clone()) {
-                    Ok(next) => app = next,
+                Outcome::Rescan { path, select } => match scan_app(terminal, path.clone()) {
+                    Ok(mut next) => {
+                        if let Some(select) = select {
+                            next.select_path(&select);
+                        }
+                        app = next;
+                    }
                     Err(error) => {
                         app.notice = Some(format!("Cannot open {}: {error:#}", path.display()));
                     }

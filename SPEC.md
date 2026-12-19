@@ -139,7 +139,7 @@ Default keymap:
 | `k` / `Up` | Select previous row |
 | `l` / `Right` | Expand or collapse selected directory inline (recursively) |
 | `Enter` | Enter selected directory (files do nothing) |
-| `h` / `Left` / `Backspace` / `u` | Go up to parent directory |
+| `h` / `Left` / `Backspace` / `u` | Go up to parent directory (rescan parent at the scan root) |
 | `g` / `G` | Select first / last visible row |
 | `z` | Open optional zoxide jump picker (requires the `zoxide` binary) |
 | `d` | Delete selected item (opens confirmation) |
@@ -167,8 +167,9 @@ Details:
 - `Enter` on a directory makes it the current view, clears inline expansion,
   and selects its first row. `Enter` on a file is a no-op.
 - Going up uses the directory's real parent, clears inline expansion, and
-  restores selection to the directory just left. Going up at the scan root is a
-  no-op.
+  restores selection to the directory just left. At the scan root, `h`/
+  `Backspace` rescans the filesystem parent as the new root and selects the
+  directory that was left (so repeated `h` walks to `/`); at `/` it is a no-op.
 - On startup the current directory is the scan root and the largest item is
   selected.
 

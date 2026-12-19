@@ -1,5 +1,5 @@
 use std::collections::HashSet;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use crate::input::Action;
 use crate::tree::{ROOT_INDEX, Tree};
@@ -10,8 +10,12 @@ pub enum Outcome {
     Continue,
     Quit,
     QuitCd,
-    /// Zoxide target lies outside the scanned tree; scan it and replace the view.
-    Rescan(PathBuf),
+    /// Zoxide target or filesystem parent lies outside the scanned tree;
+    /// scan it and replace the view, optionally re-selecting `select`.
+    Rescan {
+        path: PathBuf,
+        select: Option<PathBuf>,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -321,7 +325,12 @@ impl App {
                 };
                 match entry.node_id {
                     Some(id) => self.jump_to(id),
-                    None => return Outcome::Rescan(entry.path),
+                    None => {
+                        return Outcome::Rescan {
+                            path: entry.path,
+                            select: None,
+                        };
+                    }
                 }
             }
             Action::ZoxideCancel => self.zoxide = None,
@@ -366,7 +375,7 @@ impl App {
             Action::SelectPrevious => self.select_relative(false),
             Action::Expand => self.toggle_expand(),
             Action::Enter => self.enter_selected(),
-            Action::Up => self.go_up(),
+            Action::Up => return self.go_up(),
             Action::SelectFirst => self.select_first(),
             Action::SelectLast => self.select_last(),
             Action::Delete => self.open_delete_prompt(),
@@ -466,15 +475,34 @@ impl App {
         self.normalize_selection();
     }
 
-    fn go_up(&mut self) {
-        let Some(parent) = self.tree.nodes[self.current_dir].parent else {
-            return;
+    /// Select a node by absolute path and return to the root view. Returns
+    /// false when the path is not part of this tree.
+    pub fn select_path(&mut self, path: &Path) -> bool {
+        let Some(id) = zoxide::resolve(&self.tree, &self.root_path, path) else {
+            return false;
         };
-        let left = self.current_dir;
-        self.current_dir = parent;
+        self.current_dir = ROOT_INDEX;
         self.expanded.clear();
-        self.selected = Some(left);
-        self.normalize_selection();
+        self.selected = Some(id);
+        true
+    }
+
+    fn go_up(&mut self) -> Outcome {
+        if let Some(parent) = self.tree.nodes[self.current_dir].parent {
+            let left = self.current_dir;
+            self.current_dir = parent;
+            self.expanded.clear();
+            self.selected = Some(left);
+            self.normalize_selection();
+            return Outcome::Continue;
+        }
+        match self.root_path.parent() {
+            Some(parent) => Outcome::Rescan {
+                path: parent.to_path_buf(),
+                select: Some(self.root_path.clone()),
+            },
+            None => Outcome::Continue,
+        }
     }
 
     fn open_delete_prompt(&mut self) {
@@ -588,18 +616,45 @@ mod tests {
     }
 
     #[test]
-    fn enter_on_file_and_up_at_root_are_noops() {
+    fn enter_on_file_is_noop_and_up_at_scan_root_rescans_parent() {
         let mut tree = synthetic_tree();
         let file = tree.add_child(0, OsString::from("file"), 100, false);
         tree.nodes[0].size = 100;
         let mut app = App::new(tree, PathBuf::from("/tmp/diskx-test"));
         select_node(&mut app, file);
 
-        app.handle_action(Action::Enter);
-        app.handle_action(Action::Up);
-
+        assert_eq!(app.handle_action(Action::Enter), Outcome::Continue);
         assert_eq!(app.current_dir, ROOT_INDEX);
         assert_eq!(app.selected, Some(file));
+
+        assert_eq!(
+            app.handle_action(Action::Up),
+            Outcome::Rescan {
+                path: PathBuf::from("/tmp"),
+                select: Some(PathBuf::from("/tmp/diskx-test")),
+            }
+        );
+
+        let mut tree = synthetic_tree();
+        tree.add_child(0, OsString::from("file"), 100, false);
+        let mut app = App::new(tree, PathBuf::from("/"));
+        assert_eq!(app.handle_action(Action::Up), Outcome::Continue);
+    }
+
+    #[test]
+    fn select_path_returns_to_root_and_selects_matching_node() {
+        let mut tree = synthetic_tree();
+        let sub = tree.add_child(0, OsString::from("sub"), 100, true);
+        let inner = tree.add_child(sub, OsString::from("inner"), 100, true);
+        tree.nodes[0].size = 100;
+        let mut app = App::new(tree, PathBuf::from("/tmp/diskx-test"));
+        app.current_dir = inner;
+
+        assert!(app.select_path(Path::new("/tmp/diskx-test/sub")));
+
+        assert_eq!(app.current_dir, ROOT_INDEX);
+        assert_eq!(app.selected, Some(sub));
+        assert!(!app.select_path(Path::new("/tmp/elsewhere")));
     }
 
     #[test]
@@ -862,7 +917,13 @@ mod tests {
 
         let outcome = app.handle_action(Action::ZoxideAccept);
 
-        assert_eq!(outcome, Outcome::Rescan(outside));
+        assert_eq!(
+            outcome,
+            Outcome::Rescan {
+                path: outside.clone(),
+                select: None,
+            }
+        );
         assert!(app.zoxide.is_none());
         assert_eq!(app.current_dir, ROOT_INDEX);
 

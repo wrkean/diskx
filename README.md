@@ -33,7 +33,7 @@ cargo run -- [PATH] [--cwd-file FILE]
 | `j` / `Down`, `k` / `Up` | Select next / previous row |
 | `l` / `Right` | Expand or collapse the selected directory inline (recursively) |
 | `Enter` | Enter the selected directory (files do nothing) |
-| `h` / `Left` / `Backspace` (also `u`) | Go up to the parent directory |
+| `h` / `Left` / `Backspace` (also `u`) | Go up one level; at the scan root, rescan the parent directory |
 | `g` / `G` | Select first / last visible row |
 | `z` | Optional zoxide jump: filter zoxide directories inside the scan and jump (type to filter, `↑`/`↓` choose, `Enter` jump, `Esc` cancel) |
 | `d` | Delete selected item (opens confirmation modal) |
@@ -88,7 +88,8 @@ and every other feature keeps working.
   recursively showing children indented with `├─`/`└─` tree connectors like
   `tree`. `Enter` makes the directory the current view so its children become
   the top-level rows. `h`/`Backspace` goes back up and selects the directory
-  you left.
+  you left. At the scan root, going up rescans the filesystem parent and
+  selects the directory you came from, so you can keep walking upward.
 - **Disk usage:** sizes are `metadata.blocks() * 512`. Hardlinks are counted
   once per `(dev, ino)`, symlinks are not followed (only the link itself is
   counted), and directory trees do not cross filesystem/mount boundaries.
