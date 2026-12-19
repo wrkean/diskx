@@ -3,6 +3,7 @@ mod input;
 mod scan;
 mod tree;
 mod ui;
+mod zoxide;
 
 use std::fs;
 use std::os::unix::ffi::OsStrExt;
@@ -79,7 +80,9 @@ fn run(
         terminal.draw(|frame| ui::draw(frame, &app))?;
 
         if let Event::Key(key) = event::read()? {
-            let mode = if app.prompt.is_some() {
+            let mode = if app.zoxide.is_some() {
+                Mode::ZoxideInput
+            } else if app.prompt.is_some() {
                 Mode::DeleteConfirm
             } else {
                 Mode::Normal

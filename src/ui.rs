@@ -14,6 +14,7 @@ const SIZE_COLUMN_WIDTH: usize = 10;
 const PERCENT_COLUMN_WIDTH: usize = 6;
 const MIN_BAR_WIDTH: usize = 8;
 const MAX_BAR_WIDTH: usize = 20;
+const MAX_ZOXIDE_ROWS: usize = 10;
 
 const ICON_FOLDER: &str = "\u{f07b}";
 const ICON_FOLDER_OPEN: &str = "\u{f07c}";
@@ -70,6 +71,7 @@ pub fn draw(frame: &mut Frame, app: &App) {
     if let Some(details) = app.prompt_details() {
         draw_delete_modal(frame, area, &details);
     }
+    draw_zoxide_picker(frame, area, app);
 }
 
 fn draw_header(frame: &mut Frame, area: Rect, app: &App) {
@@ -296,6 +298,82 @@ fn format_row(app: &App, row: Row, prefix: &str, total: u64, width: usize) -> St
     line.push(' ');
     line.push_str(&format!("{:>SIZE_COLUMN_WIDTH$}", format_size(node.size)));
     line
+}
+
+fn draw_zoxide_picker(frame: &mut Frame, area: Rect, app: &App) {
+    let Some(picker) = app.zoxide.as_ref() else {
+        return;
+    };
+    if area.width == 0 || area.height == 0 {
+        return;
+    }
+
+    let matches = app.zoxide_matches();
+    let modal_width = area.width.saturating_sub(4).clamp(1, 80);
+    let max_rows = (area.height as usize).saturating_sub(6);
+    let rows = matches.len().min(MAX_ZOXIDE_ROWS).min(max_rows);
+    let modal_height = (rows + 1 + 3).min(area.height as usize).max(1) as u16;
+    let x = area.x + (area.width - modal_width) / 2;
+    let y = area.y + (area.height - modal_height) / 2;
+    let modal = Rect::new(x, y, modal_width, modal_height);
+
+    frame.render_widget(Clear, modal);
+    let block = Block::new()
+        .borders(Borders::ALL)
+        .title(" zoxide jump ")
+        .border_style(Style::new().fg(Color::Magenta).add_modifier(Modifier::BOLD))
+        .style(Style::new().bg(Color::Black));
+    let inner = block.inner(modal);
+    frame.render_widget(block, modal);
+    if inner.width == 0 || inner.height == 0 {
+        return;
+    }
+
+    let query = format!(" z> {}█", picker.query);
+    frame.render_widget(
+        Paragraph::new(truncate_label(&query, inner.width as usize))
+            .style(Style::new().fg(Color::LightYellow)),
+        Rect::new(inner.x, inner.y, inner.width, 1),
+    );
+    if inner.height < 3 {
+        return;
+    }
+
+    let list_height = (inner.height - 2) as usize;
+    if matches.is_empty() {
+        frame.render_widget(
+            Paragraph::new(" (no matches)").style(Style::new().fg(Color::Gray)),
+            Rect::new(inner.x, inner.y + 1, inner.width, 1),
+        );
+    } else {
+        let scroll = picker
+            .selected
+            .saturating_sub(list_height.saturating_sub(1));
+        for (offset, entry) in matches.iter().skip(scroll).take(list_height).enumerate() {
+            let selected = scroll + offset == picker.selected;
+            let marker = if selected { ">" } else { " " };
+            let line = truncate_label(&format!("{marker} {}", entry.label), inner.width as usize);
+            let style = if selected {
+                Style::new()
+                    .fg(Color::White)
+                    .bg(Color::Blue)
+                    .add_modifier(Modifier::BOLD)
+            } else {
+                Style::new().fg(Color::White)
+            };
+            frame.render_widget(
+                Paragraph::new(line).style(style),
+                Rect::new(inner.x, inner.y + 1 + offset as u16, inner.width, 1),
+            );
+        }
+    }
+
+    let hint = " Enter jump  Esc cancel  ↑/↓ choose";
+    frame.render_widget(
+        Paragraph::new(truncate_label(hint, inner.width as usize))
+            .style(Style::new().fg(Color::Gray)),
+        Rect::new(inner.x, inner.y + inner.height - 1, inner.width, 1),
+    );
 }
 
 fn draw_delete_modal(frame: &mut Frame, area: Rect, details: &DeleteDetails) {
@@ -559,6 +637,33 @@ mod tests {
         let mut terminal = Terminal::new(backend).unwrap();
         terminal.draw(|frame| draw(frame, &app)).unwrap();
         assert!(buffer_text(&terminal).contains("(empty directory)"));
+    }
+
+    #[test]
+    fn draws_zoxide_picker_with_query_and_filtered_matches() {
+        let mut tree = Tree::new();
+        tree.add_root(OsString::from("root"));
+        let projects = tree.add_child(0, OsString::from("projects"), 100, true);
+        tree.add_child(projects, OsString::from("alpha"), 60, true);
+        tree.add_child(projects, OsString::from("beta"), 40, true);
+        tree.nodes[0].size = 100;
+        let mut app = App::new(tree, PathBuf::from("/tmp/diskx-ui-test"));
+        app.open_zoxide_picker_with(vec![
+            PathBuf::from("/tmp/diskx-ui-test/projects/alpha"),
+            PathBuf::from("/tmp/diskx-ui-test/projects/beta"),
+        ]);
+        app.handle_action(Action::ZoxideChar('b'));
+
+        let backend = TestBackend::new(80, 24);
+        let mut terminal = Terminal::new(backend).unwrap();
+        terminal.draw(|frame| draw(frame, &app)).unwrap();
+
+        let text = buffer_text(&terminal);
+        assert!(text.contains("zoxide jump"));
+        assert!(text.contains("z> b"));
+        assert!(text.contains("/projects/beta"));
+        assert!(!text.contains("/projects/alpha"));
+        assert!(text.contains("Enter jump"));
     }
 
     #[test]

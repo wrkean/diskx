@@ -4,6 +4,7 @@ use crossterm::event::{KeyCode, KeyEvent, KeyEventKind};
 pub enum Mode {
     Normal,
     DeleteConfirm,
+    ZoxideInput,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -18,6 +19,13 @@ pub enum Action {
     Delete,
     ConfirmDelete,
     CancelDelete,
+    ZoxideOpen,
+    ZoxideChar(char),
+    ZoxideBackspace,
+    ZoxideNext,
+    ZoxidePrevious,
+    ZoxideAccept,
+    ZoxideCancel,
     QuitCd,
     Quit,
 }
@@ -34,6 +42,18 @@ pub fn map_key(key: KeyEvent, mode: Mode) -> Option<Action> {
         });
     }
 
+    if mode == Mode::ZoxideInput {
+        return match key.code {
+            KeyCode::Enter => Some(Action::ZoxideAccept),
+            KeyCode::Esc => Some(Action::ZoxideCancel),
+            KeyCode::Backspace => Some(Action::ZoxideBackspace),
+            KeyCode::Down | KeyCode::Tab => Some(Action::ZoxideNext),
+            KeyCode::Up | KeyCode::BackTab => Some(Action::ZoxidePrevious),
+            KeyCode::Char(character) => Some(Action::ZoxideChar(character)),
+            _ => None,
+        };
+    }
+
     match key.code {
         KeyCode::Char('j') | KeyCode::Down => Some(Action::SelectNext),
         KeyCode::Char('k') | KeyCode::Up => Some(Action::SelectPrevious),
@@ -45,6 +65,7 @@ pub fn map_key(key: KeyEvent, mode: Mode) -> Option<Action> {
         KeyCode::Char('g') => Some(Action::SelectFirst),
         KeyCode::Char('G') => Some(Action::SelectLast),
         KeyCode::Char('d') => Some(Action::Delete),
+        KeyCode::Char('z') => Some(Action::ZoxideOpen),
         KeyCode::Char('Q') => Some(Action::QuitCd),
         KeyCode::Char('q') | KeyCode::Esc => Some(Action::Quit),
         _ => None,
@@ -93,6 +114,32 @@ mod tests {
         for (code, action) in cases {
             assert_eq!(map_key(key(code), Mode::Normal), Some(action));
         }
+    }
+
+    #[test]
+    fn maps_zoxide_picker_keys() {
+        assert_eq!(
+            map_key(key(KeyCode::Char('z')), Mode::Normal),
+            Some(Action::ZoxideOpen)
+        );
+        let cases = [
+            (KeyCode::Char('a'), Action::ZoxideChar('a')),
+            (KeyCode::Char(' '), Action::ZoxideChar(' ')),
+            (KeyCode::Backspace, Action::ZoxideBackspace),
+            (KeyCode::Down, Action::ZoxideNext),
+            (KeyCode::Tab, Action::ZoxideNext),
+            (KeyCode::Up, Action::ZoxidePrevious),
+            (KeyCode::Enter, Action::ZoxideAccept),
+            (KeyCode::Esc, Action::ZoxideCancel),
+        ];
+        for (code, action) in cases {
+            assert_eq!(map_key(key(code), Mode::ZoxideInput), Some(action));
+        }
+        assert_eq!(
+            map_key(key(KeyCode::Char('q')), Mode::ZoxideInput),
+            Some(Action::ZoxideChar('q'))
+        );
+        assert_eq!(map_key(key(KeyCode::Left), Mode::ZoxideInput), None);
     }
 
     #[test]
