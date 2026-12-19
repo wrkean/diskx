@@ -128,15 +128,9 @@ fn draw_rows(frame: &mut Frame, body: Rect, app: &App) {
     let total = app.current_total();
     let width = body.width as usize;
 
-    for (offset, (row_index, row)) in rows
-        .iter()
-        .enumerate()
-        .skip(scroll)
-        .take(height)
-        .enumerate()
-    {
-        let prefix = row_prefix(&rows, row_index);
-        let mut line = format_row(app, *row, prefix, total, width);
+    for (offset, row) in rows.iter().skip(scroll).take(height).enumerate() {
+        let prefix = row_prefix(*row);
+        let mut line = format_row(app, *row, &prefix, total, width);
         let line_width = line.chars().count();
         if line_width < width {
             line.push_str(&" ".repeat(width - line_width));
@@ -159,19 +153,24 @@ fn draw_rows(frame: &mut Frame, body: Rect, app: &App) {
     }
 }
 
-fn row_prefix(rows: &[Row], index: usize) -> &'static str {
-    let row = rows[index];
-    if row.depth == 1 {
-        if rows.get(index + 1).is_none_or(|next| next.depth == 0) {
-            "  └─ "
+fn row_prefix(row: Row) -> String {
+    if row.depth == 0 {
+        return if row.is_dir {
+            if row.expanded { "▾ " } else { "▸ " }
         } else {
-            "  ├─ "
+            "  "
         }
-    } else if row.is_dir {
-        if row.expanded { "▾ " } else { "▸ " }
-    } else {
-        "  "
+        .to_string();
     }
+
+    let mut prefix = "  ".repeat(row.depth);
+    prefix.push_str(if row.is_last { "└─ " } else { "├─ " });
+    if row.is_dir {
+        prefix.push_str(if row.expanded { "▾ " } else { "▸ " });
+    } else {
+        prefix.push_str("  ");
+    }
+    prefix
 }
 
 fn bar_width(width: usize) -> usize {
@@ -383,15 +382,19 @@ mod tests {
     }
 
     #[test]
-    fn draws_expanded_tree_connectors() {
+    fn draws_recursively_expanded_tree_connectors() {
         let mut tree = Tree::new();
         tree.add_root(OsString::from("root"));
         let sub = tree.add_child(0, OsString::from("sub"), 200 * 1024, true);
-        tree.add_child(sub, OsString::from("child.bin"), 150 * 1024, false);
-        tree.add_child(sub, OsString::from("other.bin"), 50 * 1024, false);
+        let inner = tree.add_child(sub, OsString::from("inner"), 120 * 1024, true);
+        tree.add_child(inner, OsString::from("deep.bin"), 120 * 1024, false);
+        tree.add_child(sub, OsString::from("child.bin"), 50 * 1024, false);
+        tree.add_child(sub, OsString::from("other.bin"), 30 * 1024, false);
         tree.add_child(0, OsString::from("top.bin"), 100 * 1024, false);
         tree.nodes[0].size = 300 * 1024;
         let mut app = App::new(tree, PathBuf::from("/tmp/diskx-ui-test"));
+        app.handle_action(Action::Expand);
+        app.handle_action(Action::SelectNext);
         app.handle_action(Action::Expand);
 
         let backend = TestBackend::new(90, 24);
@@ -400,8 +403,10 @@ mod tests {
 
         let text = buffer_text(&terminal);
         assert!(text.contains("▾ sub/"));
-        assert!(text.contains("├─ child.bin"));
-        assert!(text.contains("└─ other.bin"));
+        assert!(text.contains("├─ ▾ inner/"));
+        assert!(text.contains("    └─   deep.bin"));
+        assert!(text.contains("├─   child.bin"));
+        assert!(text.contains("└─   other.bin"));
         assert!(text.contains("top.bin"));
     }
 

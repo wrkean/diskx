@@ -33,9 +33,10 @@ pub struct SelectionStatus {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Row {
     pub node_id: usize,
-    pub depth: u8,
+    pub depth: usize,
     pub expanded: bool,
     pub is_dir: bool,
+    pub is_last: bool,
 }
 
 pub struct App {
@@ -87,31 +88,31 @@ impl App {
         children
     }
 
-    /// Flattened rows for the current directory. Top-level directories can be
-    /// expanded one level inline, like `tree -L2`.
+    /// Flattened rows for the current directory, recursively expanding any
+    /// expanded directories to arbitrary depth.
     pub fn visible_rows(&self) -> Vec<Row> {
         let mut rows = Vec::new();
-        for id in self.active_children(self.current_dir) {
+        self.push_visible_rows(self.current_dir, 0, &mut rows);
+        rows
+    }
+
+    fn push_visible_rows(&self, parent: usize, depth: usize, rows: &mut Vec<Row>) {
+        let children = self.active_children(parent);
+        let count = children.len();
+        for (index, id) in children.into_iter().enumerate() {
             let is_dir = self.tree.nodes[id].is_dir;
             let expanded = is_dir && self.expanded.contains(&id);
             rows.push(Row {
                 node_id: id,
-                depth: 0,
+                depth,
                 expanded,
                 is_dir,
+                is_last: index + 1 == count,
             });
             if expanded {
-                for child_id in self.active_children(id) {
-                    rows.push(Row {
-                        node_id: child_id,
-                        depth: 1,
-                        expanded: false,
-                        is_dir: self.tree.nodes[child_id].is_dir,
-                    });
-                }
+                self.push_visible_rows(id, depth + 1, rows);
             }
         }
-        rows
     }
 
     pub fn selected_node(&self) -> Option<usize> {
@@ -244,7 +245,7 @@ impl App {
         else {
             return;
         };
-        if !row.is_dir || row.depth != 0 {
+        if !row.is_dir {
             return;
         }
 
@@ -412,31 +413,55 @@ mod tests {
     }
 
     #[test]
-    fn expand_shows_one_inline_level_sorted_and_collapse_hides_it() {
+    fn expand_recursively_shows_children_to_arbitrary_depth_and_collapse_hides_them() {
         let mut tree = synthetic_tree();
         let sub = tree.add_child(0, OsString::from("sub"), 100, true);
         let child_small = tree.add_child(sub, OsString::from("small"), 30, false);
-        let child_big = tree.add_child(sub, OsString::from("big"), 70, false);
+        let child_big = tree.add_child(sub, OsString::from("big"), 70, true);
         let grand = tree.add_child(child_big, OsString::from("grand"), 70, true);
+        let great = tree.add_child(grand, OsString::from("great"), 70, false);
         let sibling = tree.add_child(0, OsString::from("other"), 50, false);
         tree.nodes[0].size = 150;
         let mut app = App::new(tree, PathBuf::from("/tmp/diskx-test"));
         select_node(&mut app, sub);
 
         app.handle_action(Action::Expand);
-
         assert_eq!(
             row_ids(&app),
             vec![sub, child_big, child_small, sibling],
-            "one level, sorted by size"
+            "children sorted by size"
         );
         assert!(app.visible_rows()[0].expanded);
         assert_eq!(app.visible_rows()[1].depth, 1);
+        assert!(app.visible_rows()[1].is_dir);
+        assert!(!app.visible_rows()[1].expanded);
 
         select_node(&mut app, child_big);
         app.handle_action(Action::Expand);
-        assert!(app.visible_rows().iter().all(|row| row.node_id != grand));
-        assert_eq!(app.visible_rows().len(), 4);
+        assert_eq!(
+            row_ids(&app),
+            vec![sub, child_big, grand, child_small, sibling]
+        );
+        assert_eq!(app.visible_rows()[2].depth, 2);
+        assert!(app.visible_rows()[1].expanded);
+
+        select_node(&mut app, grand);
+        app.handle_action(Action::Expand);
+        assert_eq!(
+            row_ids(&app),
+            vec![sub, child_big, grand, great, child_small, sibling],
+            "expands to depth 3"
+        );
+        assert_eq!(app.visible_rows()[3].depth, 3);
+        assert!(app.visible_rows()[2].expanded);
+
+        select_node(&mut app, child_big);
+        app.handle_action(Action::Expand);
+        assert_eq!(
+            row_ids(&app),
+            vec![sub, child_big, child_small, sibling],
+            "collapsing a nested directory hides its subtree"
+        );
 
         select_node(&mut app, sub);
         app.handle_action(Action::Expand);
