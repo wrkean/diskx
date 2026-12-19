@@ -63,16 +63,6 @@ impl Tree {
         self.nodes[parent].children = children;
     }
 
-    pub fn depth(&self, id: usize) -> usize {
-        let mut depth = 0;
-        let mut current = self.nodes[id].parent;
-        while let Some(parent) = current {
-            depth += 1;
-            current = self.nodes[parent].parent;
-        }
-        depth
-    }
-
     pub fn node_path(&self, root_path: &Path, id: usize) -> PathBuf {
         let mut parts = Vec::new();
         let mut current = id;

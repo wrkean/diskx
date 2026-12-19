@@ -1,7 +1,5 @@
 mod app;
 mod input;
-mod layout;
-mod nav;
 mod scan;
 mod tree;
 mod ui;
@@ -23,7 +21,7 @@ use crate::input::Mode;
 #[command(
     name = "diskx",
     version,
-    about = "Keyboard-driven TUI treemap disk analyzer"
+    about = "Keyboard-driven TUI disk usage analyzer"
 )]
 struct Cli {
     /// Directory to scan
@@ -75,40 +73,31 @@ fn run(
         return Err(error);
     }
 
-    let size = terminal.size()?;
-    let (body_width, body_height) = ui::body_size(size.width, size.height);
-    let mut app = App::new(tree, root_path, body_width, body_height);
+    let mut app = App::new(tree, root_path);
 
     loop {
         terminal.draw(|frame| ui::draw(frame, &app))?;
 
-        match event::read()? {
-            Event::Key(key) => {
-                let mode = if app.prompt.is_some() {
-                    Mode::DeleteConfirm
-                } else {
-                    Mode::Normal
-                };
-                let Some(action) = input::map_key(key, mode) else {
-                    continue;
-                };
-                match app.handle_action(action) {
-                    Outcome::Continue => {}
-                    Outcome::Quit => return Ok(()),
-                    Outcome::QuitCd => {
-                        if let Some(cwd_file) = cwd_file.as_deref() {
-                            let target = app.current_path();
-                            write_cwd_file(cwd_file, &target)?;
-                        }
-                        return Ok(());
+        if let Event::Key(key) = event::read()? {
+            let mode = if app.prompt.is_some() {
+                Mode::DeleteConfirm
+            } else {
+                Mode::Normal
+            };
+            let Some(action) = input::map_key(key, mode) else {
+                continue;
+            };
+            match app.handle_action(action) {
+                Outcome::Continue => {}
+                Outcome::Quit => return Ok(()),
+                Outcome::QuitCd => {
+                    if let Some(cwd_file) = cwd_file.as_deref() {
+                        let target = app.current_path();
+                        write_cwd_file(cwd_file, &target)?;
                     }
+                    return Ok(());
                 }
             }
-            Event::Resize(width, height) => {
-                let (body_width, body_height) = ui::body_size(width, height);
-                app.resize(body_width, body_height);
-            }
-            _ => {}
         }
     }
 }

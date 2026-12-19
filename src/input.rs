@@ -8,18 +8,16 @@ pub enum Mode {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Action {
-    MoveLeft,
-    MoveDown,
-    MoveUp,
-    MoveRight,
-    Drill,
+    SelectNext,
+    SelectPrevious,
+    Expand,
+    Enter,
     Up,
-    SelectLargest,
-    SelectSmallest,
+    SelectFirst,
+    SelectLast,
     Delete,
     ConfirmDelete,
     CancelDelete,
-    Refresh,
     QuitCd,
     Quit,
 }
@@ -37,16 +35,16 @@ pub fn map_key(key: KeyEvent, mode: Mode) -> Option<Action> {
     }
 
     match key.code {
-        KeyCode::Char('h') | KeyCode::Left => Some(Action::MoveLeft),
-        KeyCode::Char('j') | KeyCode::Down => Some(Action::MoveDown),
-        KeyCode::Char('k') | KeyCode::Up => Some(Action::MoveUp),
-        KeyCode::Char('l') | KeyCode::Right => Some(Action::MoveRight),
-        KeyCode::Enter => Some(Action::Drill),
-        KeyCode::Backspace | KeyCode::Char('u') => Some(Action::Up),
-        KeyCode::Char('g') => Some(Action::SelectLargest),
-        KeyCode::Char('G') => Some(Action::SelectSmallest),
+        KeyCode::Char('j') | KeyCode::Down => Some(Action::SelectNext),
+        KeyCode::Char('k') | KeyCode::Up => Some(Action::SelectPrevious),
+        KeyCode::Char('l') | KeyCode::Right => Some(Action::Expand),
+        KeyCode::Enter => Some(Action::Enter),
+        KeyCode::Char('h') | KeyCode::Left | KeyCode::Backspace | KeyCode::Char('u') => {
+            Some(Action::Up)
+        }
+        KeyCode::Char('g') => Some(Action::SelectFirst),
+        KeyCode::Char('G') => Some(Action::SelectLast),
         KeyCode::Char('d') => Some(Action::Delete),
-        KeyCode::Char('r') => Some(Action::Refresh),
         KeyCode::Char('Q') => Some(Action::QuitCd),
         KeyCode::Char('q') | KeyCode::Esc => Some(Action::Quit),
         _ => None,
@@ -63,16 +61,19 @@ mod tests {
     }
 
     #[test]
-    fn maps_normal_navigation_keys() {
+    fn maps_list_navigation_keys() {
         let cases = [
-            (KeyCode::Char('h'), Action::MoveLeft),
-            (KeyCode::Char('j'), Action::MoveDown),
-            (KeyCode::Char('k'), Action::MoveUp),
-            (KeyCode::Char('l'), Action::MoveRight),
-            (KeyCode::Left, Action::MoveLeft),
-            (KeyCode::Down, Action::MoveDown),
-            (KeyCode::Up, Action::MoveUp),
-            (KeyCode::Right, Action::MoveRight),
+            (KeyCode::Char('j'), Action::SelectNext),
+            (KeyCode::Down, Action::SelectNext),
+            (KeyCode::Char('k'), Action::SelectPrevious),
+            (KeyCode::Up, Action::SelectPrevious),
+            (KeyCode::Char('l'), Action::Expand),
+            (KeyCode::Right, Action::Expand),
+            (KeyCode::Enter, Action::Enter),
+            (KeyCode::Char('h'), Action::Up),
+            (KeyCode::Left, Action::Up),
+            (KeyCode::Backspace, Action::Up),
+            (KeyCode::Char('u'), Action::Up),
         ];
         for (code, action) in cases {
             assert_eq!(map_key(key(code), Mode::Normal), Some(action));
@@ -82,13 +83,9 @@ mod tests {
     #[test]
     fn maps_commands_and_quit_keys() {
         let cases = [
-            (KeyCode::Enter, Action::Drill),
-            (KeyCode::Backspace, Action::Up),
-            (KeyCode::Char('u'), Action::Up),
-            (KeyCode::Char('g'), Action::SelectLargest),
-            (KeyCode::Char('G'), Action::SelectSmallest),
+            (KeyCode::Char('g'), Action::SelectFirst),
+            (KeyCode::Char('G'), Action::SelectLast),
             (KeyCode::Char('d'), Action::Delete),
-            (KeyCode::Char('r'), Action::Refresh),
             (KeyCode::Char('Q'), Action::QuitCd),
             (KeyCode::Char('q'), Action::Quit),
             (KeyCode::Esc, Action::Quit),
@@ -101,7 +98,8 @@ mod tests {
     #[test]
     fn ignores_unbound_keys_and_key_releases() {
         assert_eq!(map_key(key(KeyCode::Char('x')), Mode::Normal), None);
-        let mut release = key(KeyCode::Char('h'));
+        assert_eq!(map_key(key(KeyCode::Char('r')), Mode::Normal), None);
+        let mut release = key(KeyCode::Char('j'));
         release.kind = KeyEventKind::Release;
         assert_eq!(map_key(release, Mode::Normal), None);
     }

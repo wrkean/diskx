@@ -5,25 +5,15 @@ use ratatui::layout::{Alignment, Rect};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::widgets::{Block, Borders, Clear, Paragraph, Wrap};
 
-use crate::app::{App, DeleteDetails};
-use crate::layout::LayoutKey;
+use crate::app::{App, DeleteDetails, Row};
 use crate::scan::ScanProgress;
 
 pub const HEADER_HEIGHT: u16 = 1;
 pub const FOOTER_HEIGHT: u16 = 2;
-const DEPTH_COLORS: [Color; 6] = [
-    Color::Cyan,
-    Color::Green,
-    Color::Yellow,
-    Color::Magenta,
-    Color::Blue,
-    Color::LightRed,
-];
-
-pub fn body_size(width: u16, height: u16) -> (u16, u16) {
-    let chrome = HEADER_HEIGHT.saturating_add(FOOTER_HEIGHT);
-    (width, height.saturating_sub(chrome))
-}
+const SIZE_COLUMN_WIDTH: usize = 10;
+const PERCENT_COLUMN_WIDTH: usize = 6;
+const MIN_BAR_WIDTH: usize = 8;
+const MAX_BAR_WIDTH: usize = 20;
 
 fn split_areas(area: Rect) -> (Rect, Rect, Rect) {
     let header_height = area.height.min(HEADER_HEIGHT);
@@ -47,7 +37,7 @@ pub fn draw(frame: &mut Frame, app: &App) {
     let (header_area, body_area, footer_area) = split_areas(area);
 
     draw_header(frame, header_area, app);
-    draw_blocks(frame, body_area, app);
+    draw_rows(frame, body_area, app);
     draw_footer(frame, footer_area, app);
 
     if let Some(details) = app.prompt_details() {
@@ -60,10 +50,7 @@ fn draw_header(frame: &mut Frame, area: Rect, app: &App) {
         return;
     }
     let path = app.current_path();
-    let mut text = format!(" {}  {}", path.display(), format_size(app.current_total()));
-    if app.viewing_small_group() {
-        text.push_str("  [small items]");
-    }
+    let text = format!(" {}  {}", path.display(), format_size(app.current_total()));
     let style = Style::new()
         .fg(Color::White)
         .bg(Color::DarkGray)
@@ -109,7 +96,8 @@ fn draw_footer(frame: &mut Frame, area: Rect, app: &App) {
 
     if area.height >= 2 {
         let hint_area = Rect::new(area.x, area.y + 1, area.width, 1);
-        let hint = " h/j/k/l move  Enter drill  Backspace up  g/G large/small  d delete  r refresh  Q quit+cd  q quit";
+        let hint =
+            " j/k move  Enter enter  l expand  h up  g/G top/bottom  d delete  Q quit+cd  q quit";
         frame.render_widget(
             Paragraph::new(hint).style(Style::new().fg(Color::Gray)),
             hint_area,
@@ -117,90 +105,122 @@ fn draw_footer(frame: &mut Frame, area: Rect, app: &App) {
     }
 }
 
-fn draw_blocks(frame: &mut Frame, body: Rect, app: &App) {
+fn draw_rows(frame: &mut Frame, body: Rect, app: &App) {
     if body.width == 0 || body.height == 0 {
         return;
     }
-    let selected = app.current_view().selected;
-    for (index, placed) in app.current_view().placements.iter().enumerate() {
-        let rect = Rect::new(
-            body.x.saturating_add(placed.rect.x),
-            body.y.saturating_add(placed.rect.y),
-            placed.rect.w.min(body.width),
-            placed.rect.h.min(body.height),
+
+    let rows = app.visible_rows();
+    if rows.is_empty() {
+        frame.render_widget(
+            Paragraph::new(" (empty directory)").style(Style::new().fg(Color::Gray)),
+            Rect::new(body.x, body.y, body.width, 1),
         );
-        if rect.width == 0 || rect.height == 0 {
-            continue;
+        return;
+    }
+
+    let selected_index = app
+        .selected
+        .and_then(|id| rows.iter().position(|row| row.node_id == id))
+        .unwrap_or(0);
+    let height = body.height as usize;
+    let scroll = selected_index.saturating_sub(height.saturating_sub(1));
+    let total = app.current_total();
+    let width = body.width as usize;
+
+    for (offset, (row_index, row)) in rows
+        .iter()
+        .enumerate()
+        .skip(scroll)
+        .take(height)
+        .enumerate()
+    {
+        let prefix = row_prefix(&rows, row_index);
+        let mut line = format_row(app, *row, prefix, total, width);
+        let line_width = line.chars().count();
+        if line_width < width {
+            line.push_str(&" ".repeat(width - line_width));
         }
-        if !app.key_is_active(&placed.key) {
-            draw_deleted_gap(frame, rect);
-            continue;
-        }
-        draw_block(frame, rect, app, &placed.key, selected == Some(index));
+        let selected = app.selected == Some(row.node_id);
+        let style = if selected {
+            Style::new()
+                .fg(Color::White)
+                .bg(Color::Blue)
+                .add_modifier(Modifier::BOLD)
+        } else if row.is_dir {
+            Style::new().fg(Color::Cyan)
+        } else {
+            Style::new().fg(Color::White)
+        };
+        frame.render_widget(
+            Paragraph::new(line).style(style),
+            Rect::new(body.x, body.y + offset as u16, body.width, 1),
+        );
     }
 }
 
-fn draw_deleted_gap(frame: &mut Frame, rect: Rect) {
-    let style = Style::new().fg(Color::DarkGray);
-    let buffer = frame.buffer_mut();
-    for y in rect.y..rect.y + rect.height {
-        for x in rect.x..rect.x + rect.width {
-            buffer[(x, y)].set_symbol("░").set_style(style);
+fn row_prefix(rows: &[Row], index: usize) -> &'static str {
+    let row = rows[index];
+    if row.depth == 1 {
+        if rows.get(index + 1).is_none_or(|next| next.depth == 0) {
+            "  └─ "
+        } else {
+            "  ├─ "
         }
-    }
-}
-
-fn draw_block(frame: &mut Frame, rect: Rect, app: &App, key: &LayoutKey, selected: bool) {
-    let depth = app.key_depth(key);
-    let depth_color = DEPTH_COLORS[depth % DEPTH_COLORS.len()];
-    let border_style = if selected {
-        Style::new()
-            .fg(Color::White)
-            .bg(Color::Blue)
-            .add_modifier(Modifier::BOLD)
+    } else if row.is_dir {
+        if row.expanded { "▾ " } else { "▸ " }
     } else {
-        Style::new().fg(depth_color)
+        "  "
+    }
+}
+
+fn bar_width(width: usize) -> usize {
+    if width >= 56 {
+        ((width.saturating_sub(24)) / 4).clamp(MIN_BAR_WIDTH, MAX_BAR_WIDTH)
+    } else {
+        0
+    }
+}
+
+fn format_row(app: &App, row: Row, prefix: &str, total: u64, width: usize) -> String {
+    let node = &app.tree.nodes[row.node_id];
+    let mut name = node.name.to_string_lossy().into_owned();
+    if row.is_dir {
+        name.push('/');
+    }
+    let label = format!("{prefix}{name}");
+    let bar_width = bar_width(width);
+    let fixed = 1
+        + if bar_width > 0 { bar_width + 1 } else { 0 }
+        + PERCENT_COLUMN_WIDTH
+        + 1
+        + SIZE_COLUMN_WIDTH;
+    let label_width = width.saturating_sub(fixed).max(4);
+    let label = truncate_label(&label, label_width);
+    let percent = if total == 0 {
+        0.0
+    } else {
+        node.size as f64 / total as f64 * 100.0
     };
 
-    if rect.width < 2 || rect.height < 2 {
-        let style = if selected {
-            Style::new().bg(Color::Blue)
+    let mut line = format!("{label:<label_width$}");
+    if bar_width > 0 {
+        let filled = if total == 0 || node.size == 0 {
+            0
         } else {
-            Style::new().fg(depth_color)
+            ((node.size as f64 / total as f64 * bar_width as f64).round() as usize)
+                .clamp(1, bar_width)
         };
-        frame.render_widget(Paragraph::new("").style(style), rect);
-        return;
+        line.push(' ');
+        for index in 0..bar_width {
+            line.push(if index < filled { '█' } else { '░' });
+        }
     }
-
-    let block = Block::new()
-        .borders(Borders::ALL)
-        .border_style(border_style);
-    let inner = block.inner(rect);
-    frame.render_widget(block, rect);
-
-    if inner.width == 0 || inner.height == 0 {
-        return;
-    }
-
-    let label = app.key_label(key);
-    let size = format_size(app.key_size(key));
-    let style = Style::new().fg(if selected {
-        Color::LightYellow
-    } else {
-        Color::White
-    });
-
-    if inner.height >= 2 {
-        let text = format!(
-            "{}\n{}",
-            truncate_label(&label, inner.width as usize),
-            truncate_label(&size, inner.width as usize)
-        );
-        frame.render_widget(Paragraph::new(text).style(style), inner);
-    } else {
-        let text = truncate_label(&label, inner.width as usize);
-        frame.render_widget(Paragraph::new(text).style(style), inner);
-    }
+    line.push(' ');
+    line.push_str(&format!("{percent:>5.1}%"));
+    line.push(' ');
+    line.push_str(&format!("{:>SIZE_COLUMN_WIDTH$}", format_size(node.size)));
+    line
 }
 
 fn draw_delete_modal(frame: &mut Frame, area: Rect, details: &DeleteDetails) {
@@ -337,13 +357,13 @@ mod tests {
     }
 
     #[test]
-    fn draws_header_status_and_blocks() {
+    fn draws_header_status_bars_and_rows() {
         let mut tree = Tree::new();
         tree.add_root(OsString::from("root"));
         tree.add_child(0, OsString::from("big.bin"), 200 * 1024, false);
         tree.add_child(0, OsString::from("small.bin"), 100 * 1024, false);
         tree.nodes[0].size = 300 * 1024;
-        let app = App::new(tree, PathBuf::from("/tmp/diskx-ui-test"), 80, 21);
+        let app = App::new(tree, PathBuf::from("/tmp/diskx-ui-test"));
         let backend = TestBackend::new(80, 24);
         let mut terminal = Terminal::new(backend).unwrap();
 
@@ -353,33 +373,91 @@ mod tests {
 
         let text = buffer_text(&terminal);
         assert!(text.contains("/tmp/diskx-ui-test"));
-        assert!(text.contains("200.0 KiB"));
+        assert!(text.contains("300.0 KiB"));
         assert!(text.contains("big.bin"));
         assert!(text.contains("small.bin"));
-        assert!(text.contains("h/j/k/l move"));
+        assert!(text.contains('█'));
+        assert!(text.contains('░'));
+        assert!(text.contains("66.7% of current"));
+        assert!(text.contains("j/k move"));
     }
 
     #[test]
-    fn draws_delete_modal_and_hatched_deleted_gap() {
+    fn draws_expanded_tree_connectors() {
+        let mut tree = Tree::new();
+        tree.add_root(OsString::from("root"));
+        let sub = tree.add_child(0, OsString::from("sub"), 200 * 1024, true);
+        tree.add_child(sub, OsString::from("child.bin"), 150 * 1024, false);
+        tree.add_child(sub, OsString::from("other.bin"), 50 * 1024, false);
+        tree.add_child(0, OsString::from("top.bin"), 100 * 1024, false);
+        tree.nodes[0].size = 300 * 1024;
+        let mut app = App::new(tree, PathBuf::from("/tmp/diskx-ui-test"));
+        app.handle_action(Action::Expand);
+
+        let backend = TestBackend::new(90, 24);
+        let mut terminal = Terminal::new(backend).unwrap();
+        terminal.draw(|frame| draw(frame, &app)).unwrap();
+
+        let text = buffer_text(&terminal);
+        assert!(text.contains("▾ sub/"));
+        assert!(text.contains("├─ child.bin"));
+        assert!(text.contains("└─ other.bin"));
+        assert!(text.contains("top.bin"));
+    }
+
+    #[test]
+    fn draws_delete_modal() {
         let mut tree = Tree::new();
         tree.add_root(OsString::from("root"));
         tree.add_child(0, OsString::from("deleted.bin"), 100 * 1024, false);
         tree.add_child(0, OsString::from("kept.bin"), 200 * 1024, false);
-        let mut app = App::new(tree, PathBuf::from("/tmp/diskx-ui-test"), 80, 22);
-        app.tree.nodes[1].deleted = true;
-        app.handle_action(Action::SelectLargest);
+        tree.nodes[0].size = 300 * 1024;
+        let mut app = App::new(tree, PathBuf::from("/tmp/diskx-ui-test"));
+        app.handle_action(Action::SelectFirst);
         app.handle_action(Action::Delete);
 
         let backend = TestBackend::new(80, 24);
         let mut terminal = Terminal::new(backend).unwrap();
-        terminal
-            .draw(|frame| draw(frame, &app))
-            .expect("draw should succeed");
+        terminal.draw(|frame| draw(frame, &app)).unwrap();
 
         let text = buffer_text(&terminal);
         assert!(text.contains("Delete this file?"));
         assert!(text.contains("y confirm"));
-        assert!(text.contains('░'));
+        assert!(text.contains("/tmp/diskx-ui-test/kept.bin"));
+    }
+
+    #[test]
+    fn scrolls_to_keep_selected_row_visible() {
+        let mut tree = Tree::new();
+        tree.add_root(OsString::from("root"));
+        let mut total = 0;
+        for index in (0..12).rev() {
+            let size = (index + 1) * 1024;
+            total += size;
+            tree.add_child(0, OsString::from(format!("item-{index:02}")), size, false);
+        }
+        tree.nodes[0].size = total;
+        let mut app = App::new(tree, PathBuf::from("/tmp/diskx-ui-test"));
+        app.handle_action(Action::SelectLast);
+
+        let backend = TestBackend::new(60, 8);
+        let mut terminal = Terminal::new(backend).unwrap();
+        terminal.draw(|frame| draw(frame, &app)).unwrap();
+
+        let text = buffer_text(&terminal);
+        assert!(text.contains("item-00"));
+        assert!(!text.contains("item-11"));
+    }
+
+    #[test]
+    fn draws_empty_directory_message() {
+        let mut tree = Tree::new();
+        tree.add_root(OsString::from("root"));
+        let app = App::new(tree, PathBuf::from("/tmp/diskx-ui-test"));
+        let backend = TestBackend::new(60, 10);
+        let mut terminal = Terminal::new(backend).unwrap();
+        terminal.draw(|frame| draw(frame, &app)).unwrap();
+        assert!(buffer_text(&terminal).contains("(empty directory)"));
     }
 
     #[test]
