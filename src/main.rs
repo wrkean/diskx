@@ -1,4 +1,5 @@
 mod layout;
+mod nav;
 mod scan;
 mod tree;
 
