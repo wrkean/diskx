@@ -1,4 +1,5 @@
 mod app;
+mod config;
 mod input;
 mod scan;
 mod tree;
@@ -32,12 +33,17 @@ struct Cli {
     /// Write the current directory to FILE when quitting with Q
     #[arg(long = "cwd-file", value_name = "FILE")]
     cwd_file: Option<PathBuf>,
+
+    /// Config file to read (default: ~/.config/diskx/config.toml)
+    #[arg(long = "config", value_name = "FILE")]
+    config: Option<PathBuf>,
 }
 
 fn main() -> Result<()> {
     let cli = Cli::parse();
+    let loaded = config::load_or_init(cli.config);
     let mut terminal = ratatui::init();
-    let result = run(&mut terminal, cli.path, cli.cwd_file);
+    let result = run(&mut terminal, cli.path, cli.cwd_file, loaded);
     ratatui::restore();
     result
 }
@@ -46,8 +52,11 @@ fn run(
     terminal: &mut DefaultTerminal,
     root_path: PathBuf,
     cwd_file: Option<PathBuf>,
+    loaded: config::ConfigLoad,
 ) -> Result<()> {
+    let config::ConfigLoad { keymap, notice } = loaded;
     let mut app = scan_app(terminal, root_path)?;
+    app.notice = notice;
 
     loop {
         terminal.draw(|frame| ui::draw(frame, &app))?;
@@ -60,7 +69,7 @@ fn run(
             } else {
                 Mode::Normal
             };
-            let Some(action) = input::map_key(key, mode) else {
+            let Some(action) = input::map_key(key, mode, &keymap) else {
                 continue;
             };
             match app.handle_action(action) {
@@ -143,9 +152,19 @@ mod tests {
         let cli = Cli::try_parse_from(["diskx"]).unwrap();
         assert_eq!(cli.path, PathBuf::from("."));
         assert_eq!(cli.cwd_file, None);
+        assert_eq!(cli.config, None);
 
-        let cli = Cli::try_parse_from(["diskx", "/tmp", "--cwd-file", "/tmp/cwd"]).unwrap();
+        let cli = Cli::try_parse_from([
+            "diskx",
+            "/tmp",
+            "--cwd-file",
+            "/tmp/cwd",
+            "--config",
+            "/tmp/config.toml",
+        ])
+        .unwrap();
         assert_eq!(cli.path, PathBuf::from("/tmp"));
         assert_eq!(cli.cwd_file, Some(PathBuf::from("/tmp/cwd")));
+        assert_eq!(cli.config, Some(PathBuf::from("/tmp/config.toml")));
     }
 }
