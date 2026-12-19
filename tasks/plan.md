@@ -1,11 +1,11 @@
-# Implementation Plan: diskx v1
+# Implementation Plan: diskx (usage-list revamp)
 
 ## Overview
 
-Build the diskx MVP from `SPEC.md`: scan a directory into an arena tree with
-Unix disk-usage semantics, lay it out as an aspect-corrected squarified
-treemap, render it with Ratatui, navigate spatially and drill in/out, delete
-with confirmation on a frozen layout, and support quit-and-cd via `--cwd-file`.
+Replace the treemap with a simpler size-sorted usage list with percentage bars
+and tree-style navigation: `Enter` enters a directory, `l` expands a directory
+inline one level (like `tree -L2`), `j`/`k` move linearly, and `h`/`Backspace`
+go up. Keep scanning, safe delete, scan progress, and `--cwd-file` quit-and-cd.
 
 ## Architecture Decisions
 
@@ -14,57 +14,28 @@ with confirmation on a frozen layout, and support quit-and-cd via `--cwd-file`.
 - **Disk usage semantics** (`src/scan.rs`): `metadata.blocks() * 512`, hardlink
   dedupe by `(dev, ino)`, no symlink following, skip other devices, count
   unreadable entries instead of failing.
-- **Pure layout** (`src/layout.rs`): squarify in physical coordinates with
-  `CELL_ASPECT = 2.0`, shared-edge rounding, tiny-item collapse into synthetic
-  selectable groups. No terminal/fs dependency.
-- **Pure spatial navigation** (`src/nav.rs`): centers + weighted directional
-  scoring; no terminal/fs dependency.
+- **List app state** (`src/app.rs`): current directory, expanded top-level
+  directories, selected node id, delete prompt/notice; visible rows are built
+  sorted by size descending with one inline expansion level.
 - **Input boundary** (`src/input.rs`): raw key events map to `Action`.
-- **Single recompute point**: app state recomputes layout only on drill, up,
-  resize, refresh, or tiny-group entry, never after delete.
-- **Terminal guard** (`src/main.rs`): RAII restore on normal/error exit plus
-  panic hook restoring raw/alternate-screen state before panic output.
+- **Rendering** (`src/ui.rs`): header, usage rows with bars/percent/size,
+  tree connectors, scrolling, footer status/hint, delete modal, scan progress.
+- **Terminal guard** (`src/main.rs`): Ratatui init/restore plus panic hook;
+  resize redraws from the current frame area.
 
 ## Task List
 
-### Phase 1: Foundation
-
-- [x] Task 1: Dependencies and scan/tree core (`src/tree.rs`, `src/scan.rs`)
-- [x] Task 2: Pure layout algorithm (`src/layout.rs`)
-- [x] Task 3: Pure spatial navigation (`src/nav.rs`)
-
-### Checkpoint: Foundation
-- [x] `cargo test` passes; scan/layout/nav acceptance tests green
-
-### Phase 2: TUI and interaction
-
-- [x] Task 4: Input mapping and app/UI static rendering (`src/input.rs`, `src/ui.rs`, `src/main.rs`)
-- [x] Task 5: Drill/up, selection restoration, navigation wiring
-- [x] Task 6: Delete confirmation, deletion, frozen layout, error reporting
-- [x] Task 7: `--cwd-file` quit-and-cd, header/footer/status polish, resize
-
-### Checkpoint: Core Features
-- [x] App builds, manual TUI checks pass, delete/cwd behavior verified
-
-### Phase 3: Polish and hardening
-
-- [x] Task 8: Scan progress indicator, unreadable count, README docs, final verification
-
-### Checkpoint: Complete
-- [x] `cargo fmt --check`, clippy `-D warnings`, `cargo test` pass
-- [x] Manual check at multiple terminal sizes and real directory
-- [x] README documents usage/keymap/shell function; deferred ideas in `TODO.md`
-
-## Risks and Mitigations
-
-| Risk | Impact | Mitigation |
-|---|---|---|
-| Ratatui 0.30 API differs from older docs | Med | Inspect installed crate examples/source before writing UI |
-| Squarify cell rounding creates gaps/overlaps | High | Shared-edge coordinate rounding + tiling unit tests |
-| Delete path traversal/following symlinks unsafe | High | Resolve path from arena, reject root/outside/`/`, use `remove_file`/`remove_dir_all` without following links; temp-dir tests only |
-| Frozen layout indexes stale after delete | Med | Keep arena nodes in place, `deleted` flag, skip in nav/draw labels, retain layout entries |
-| Spatial navigation feels wrong on irregular layouts | Med | Pure tests with irregular rects; tune weighted perpendicular score constant |
+- [x] Task 1: Remove treemap layout/navigation modules and update app state to
+  sorted list rows with inline expansion.
+- [x] Task 2: Remap input to list navigation (`j/k`, `l`, `Enter`, `h`, `g/G`,
+  `d`, `Q`, `q`).
+- [x] Task 3: Rewrite UI as usage list with bars, tree connectors, scrolling,
+  status/header, delete modal, and scan progress.
+- [x] Task 4: Update tests, README, SPEC, TODO, and AGENTS for the revamp.
+- [x] Task 5: Verify with `cargo fmt --check`,
+  `cargo clippy --all-targets --all-features -- -D warnings`, `cargo test`, and
+  manual TUI checks.
 
 ## Open Questions
 
-None blocking; confirmed defaults recorded in `SPEC.md`.
+None blocking.

@@ -1,10 +1,10 @@
 # diskx
 
-A keyboard-driven TUI treemap disk analyzer built with Rust and Ratatui.
+A keyboard-driven TUI disk usage analyzer built with Rust and Ratatui.
 
-`diskx` scans a directory, renders its disk usage as a squarified treemap in the
-terminal, and lets you navigate, inspect, and delete files without leaving the
-keyboard.
+`diskx` scans a directory and shows its contents as a size-sorted usage list
+with percentage bars. Directories can be entered or expanded inline like
+`tree -L2`, and files/directories can be deleted without leaving the keyboard.
 
 ## Requirements
 
@@ -27,13 +27,13 @@ cargo run -- [PATH] [--cwd-file FILE]
 
 | Key | Action |
 |---|---|
-| `h` `j` `k` `l` (and arrows) | Move selection left / down / up / right spatially |
-| `Enter` | Drill into the selected directory or `… N small items` block |
-| `Backspace` (also `u`) | Go up one level |
-| `g` / `G` | Select the largest / smallest block |
+| `j` / `Down`, `k` / `Up` | Select next / previous row |
+| `l` / `Right` | Expand or collapse the selected directory inline (one level) |
+| `Enter` | Enter the selected directory (files do nothing) |
+| `h` / `Left` / `Backspace` (also `u`) | Go up to the parent directory |
+| `g` / `G` | Select first / last visible row |
 | `d` | Delete selected item (opens confirmation modal) |
 | `y` / `n` (or `Esc`) | Confirm / cancel in the delete prompt; any non-`y` key cancels |
-| `r` | Recompute the layout of the current view |
 | `Q` | Quit and `cd` to the currently viewed directory (writes `--cwd-file`) |
 | `q` / `Esc` | Quit without `cd` (leaves `--cwd-file` untouched) |
 
@@ -53,40 +53,33 @@ dx() {
 }
 ```
 
-Press `Q` after drilling into a directory to leave `diskx` and change the parent
-shell to that directory. Plain `q`/`Esc` writes nothing. `diskx` never prints the
-path to stdout; it only writes it to `--cwd-file`.
+Press `Q` to leave `diskx` and change the parent shell to the directory being
+viewed. Plain `q`/`Esc` writes nothing. `diskx` never prints the path to stdout;
+it only writes it to `--cwd-file`.
 
 ## Behavior notes
 
+- **List view:** rows are sorted by size descending. Each row shows an optional
+  tree marker/indent, name, usage bar, percentage of the current directory, and
+  human-readable size. The selected row is highlighted and the list scrolls to
+  keep it visible.
+- **Expand vs enter:** `l` toggles inline expansion for a directory, showing its
+  immediate children indented with `├─`/`└─` like `tree -L2`. `Enter` makes the
+  directory the current view so its children become the top-level rows.
+  `h`/`Backspace` goes back up and selects the directory you left.
 - **Disk usage:** sizes are `metadata.blocks() * 512`. Hardlinks are counted
   once per `(dev, ino)`, symlinks are not followed (only the link itself is
   counted), and directory trees do not cross filesystem/mount boundaries.
   Unreadable entries are skipped and reported as `N entries unreadable` in the
   status line.
-- **Treemap:** squarified layout with a 2:1 cell-aspect correction and
-  shared-edge rounding, so blocks tile the grid without gaps or overlaps. Color
-  cycles by depth; labels show the name and human-readable size when space
-  allows.
-- **Small items:** items too small to display are merged into a selectable,
-  enterable `… N small items` block. Entering it shows a treemap of just those
-  items.
 - **Deletion:** `d` opens a modal with the full path, file/directory type, and
   size. Only `y` confirms. Files and symlinks use `remove_file`; directories use
   `remove_dir_all`. The scan root, paths outside the scanned tree, and `/` are
-  refused. After a successful delete the layout is frozen and the block becomes
-  a hatched `░` gap with updated totals; the layout recomputes on drill, up,
-  resize, or `r`.
+  refused. After a successful delete the row disappears, totals update, and
+  selection moves to the next row (or the last remaining row). Failures leave
+  the tree untouched and show an error in the status line.
 - **Terminal hygiene:** alternate screen and raw mode are restored on normal
-  exit, on error, and on panic; terminal resize recomputes the layout.
-
-### Chosen defaults
-
-- Vim-like navigation moves spatially between neighboring treemap blocks; use
-  `Enter`/`Backspace` to drill in and out.
-- `Q` is quit-and-cd.
-- Hardlink/symlink/mount semantics are as described above.
-- Binary/package name is `diskx`.
+  exit, on error, and on panic; resize simply redraws the list.
 
 Deferred ideas are listed in `TODO.md`.
 

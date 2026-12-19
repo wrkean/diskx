@@ -1,8 +1,8 @@
-# AGENTS.md
+# diskx
 
 ## Project
 
-`diskx`: keyboard-driven TUI treemap disk analyzer in Rust + Ratatui. Target
+`diskx`: keyboard-driven TUI disk usage analyzer in Rust + Ratatui. Target
 Linux and macOS only. See `SPEC.md` for the behavior contract and `tasks/` for
 the active plan.
 
@@ -18,20 +18,18 @@ the active plan.
 - `src/main.rs`: CLI args, terminal setup/teardown, event loop
 - `src/scan.rs`: filesystem walk, disk-usage semantics, progress
 - `src/tree.rs`: arena tree, ancestor size updates, deletion
-- `src/layout.rs`: pure squarify + aspect correction + tiny-item collapse
-- `src/nav.rs`: pure spatial selection
 - `src/input.rs`: key events to `Action`
-- `src/ui.rs`: Ratatui rendering
+- `src/app.rs`: sorted list rows, inline expansion, selection, delete state
+- `src/ui.rs`: Ratatui rendering (list/bars, header, footer, modal, progress)
 - `SPEC.md`: living specification
 - `tasks/`: implementation plan and checklist
 
 ## Conventions
 
-- `layout.rs` and `nav.rs` stay free of terminal/filesystem dependencies.
-- Tunables are named constants; keep the recompute-layout call in one place.
+- Tunables are named constants; keep selection/list invariants in `App`.
 - Filesystem errors in scans/deletes are reported, never fatal.
-- New behavior needs tests; layout/nav unit tests are pure, scan/delete tests
-  use `tempfile` directories only.
+- New behavior needs tests; app/input/UI tests use in-memory trees, and
+  scan/delete tests use `tempfile` directories only.
 
 ## Boundaries
 
