@@ -11,6 +11,8 @@ the keyboard.
 
 - Linux or macOS
 - Rust toolchain (edition 2024; tested with rustc 1.99.1)
+- A terminal font with Nerd Font glyphs for the file-type icons (plain ASCII
+  still works, but icons may render as boxes without one)
 
 ## Build and run
 
@@ -60,10 +62,12 @@ it only writes it to `--cwd-file`.
 
 ## Behavior notes
 
-- **List view:** rows are sorted by size descending. Each row shows an optional
-  tree marker/indent, name, usage bar, percentage of the current directory, and
-  human-readable size. The selected row is highlighted and the list scrolls to
-  keep it visible.
+- **List view:** rows are sorted by size descending. Each row shows a Nerd Font
+  type icon, an optional tree marker/indent, name, usage bar, percentage of the
+  current directory, and human-readable size. Directories use folder icons
+  (open when expanded), and files are matched by extension with a generic file
+  fallback. The selected row is highlighted and the list scrolls to keep it
+  visible.
 - **Expand vs enter:** `l` toggles inline expansion for any directory row,
   recursively showing children indented with `├─`/`└─` tree connectors like
   `tree`. `Enter` makes the directory the current view so its children become

@@ -106,8 +106,10 @@ ancestor. Deleted nodes are filtered from the visible list.
 
 - Header: current directory path and total size of the current directory.
 - Body: one row per visible item, sorted by size descending (ties by node id):
-  - Optional marker/indent, name (directories suffixed with `/`), usage bar,
-    percentage of the current directory total, and human-readable size.
+  - A Nerd Font type icon (folder open/closed for directories, extension-based
+    icons for files with a generic fallback), optional marker/indent, name
+    (directories suffixed with `/`), usage bar, percentage of the current
+    directory total, and human-readable size.
   - Top-level directories show `▸` when collapsed and `▾` when expanded.
   - Expanded directories recursively show their children directly below with
     `├─` / `└─` tree connectors and indentation per depth, like `tree`.
@@ -269,3 +271,4 @@ Confirmed by user:
 4. Hardlink-once / no-follow-symlink / no-cross-mount size semantics are
    approved defaults.
 5. Binary/package name is `diskx`.
+6. Rows show Nerd Font type icons (no file-type coloring).
